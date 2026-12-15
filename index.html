@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Familien-Jeopardy</title>
+<style>
+:root{
+  --bg:#1a0a45; --glass:rgba(255,255,255,.09); --glass-line:rgba(255,255,255,.2);
+  --violet:#8b5cf6; --violet-deep:#5b21b6; --orchid:#c026d3; --pink:#ff4fa3;
+  --sun:#ffd23f; --mint:#4df0b0; --coral:#ff5a6e; --ink:#fbf8ff; --mute:#b9a8f0;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{
+  color:var(--ink);font-family:"Avenir Next","Trebuchet MS","Segoe UI",Verdana,sans-serif;
+  display:flex;flex-direction:column;
+  background:
+    radial-gradient(900px 520px at 8% -8%,rgba(139,92,246,.85),transparent 62%),
+    radial-gradient(800px 520px at 102% 108%,rgba(217,70,239,.55),transparent 60%),
+    radial-gradient(600px 400px at 90% 0%,rgba(255,79,163,.25),transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.screen{display:none;flex:1;min-height:0}
+.screen.on{display:flex}
+
+/* Start & Ende */
+#start,#end{align-items:center;justify-content:center;padding:24px;overflow:auto}
+.card{
+  background:var(--glass);border:1px solid var(--glass-line);border-radius:30px;
+  padding:clamp(24px,5vw,40px);width:min(540px,100%);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 30px 80px rgba(10,0,40,.5),inset 0 1px 0 rgba(255,255,255,.25);
+}
+.card h1{
+  font-size:clamp(2.3rem,7vw,3.6rem);line-height:1;font-weight:900;letter-spacing:-.02em;
+  color:#fff;text-shadow:0 0 28px rgba(255,79,163,.75),0 3px 0 var(--orchid);margin-bottom:10px;
+}
+.card p{color:var(--mute);margin-bottom:24px;font-size:1.05rem}
+.teamrow{display:flex;gap:8px;margin-bottom:10px}
+.teamrow input{
+  flex:1;min-width:0;background:rgba(20,6,60,.55);border:2px solid rgba(255,255,255,.16);
+  border-radius:14px;padding:13px 16px;color:var(--ink);font:inherit;font-size:1.15rem;font-weight:700;
+}
+.teamrow input:focus{border-color:var(--pink)}
+.teamrow button{background:rgba(255,255,255,.12);border-radius:14px;width:50px;font-size:1.4rem}
+.teamrow button:hover{background:var(--coral)}
+.btn{
+  background:linear-gradient(180deg,#ffe066,var(--sun));color:#3a1d00;font-weight:900;
+  border-radius:16px;padding:14px 24px;font-size:1.1rem;
+  box-shadow:0 5px 0 #c98f00,0 10px 24px rgba(255,210,63,.3);
+  transition:transform .1s,box-shadow .1s,filter .1s;
+}
+.btn:hover{filter:brightness(1.07);transform:translateY(-2px)}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c98f00}
+.btn.ghost{background:rgba(255,255,255,.13);color:var(--ink);font-weight:700;box-shadow:inset 0 0 0 1px var(--glass-line)}
+.btn.ghost:hover{background:rgba(255,255,255,.22)}
+.btn.ghost:active{box-shadow:inset 0 0 0 1px var(--glass-line)}
+.actions{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+.actions .btn.go{flex:1}
+
+.switch{position:relative;display:flex;align-items:center;gap:14px;margin-top:18px;padding:14px 16px;cursor:pointer;background:rgba(20,6,60,.55);border:1px solid var(--glass-line);border-radius:16px}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.track{flex:none;position:relative;width:54px;height:30px;border-radius:999px;background:rgba(255,255,255,.2);transition:background .2s}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .2s}
+.switch input:checked + .track{background:var(--pink)}
+.switch input:checked + .track::after{transform:translateX(24px)}
+.switch input:focus-visible + .track{outline:3px solid var(--sun);outline-offset:3px}
+.lbl{font-weight:800;font-size:1.05rem}
+.lbl small{display:block;margin-top:3px;color:var(--mute);font-weight:500;font-size:.85rem;line-height:1.35}
+
+/* Lobby & Buzzer (Host) */
+.lobby{margin-top:14px;padding:16px;background:rgba(20,6,60,.55);border:1px solid var(--glass-line);border-radius:18px}
+.lobbytop{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.qr{background:#fff;padding:10px;border-radius:14px;line-height:0}
+.lobbyinfo{flex:1;min-width:150px}
+.lcode{font-size:clamp(2.2rem,8vw,3.2rem);font-weight:900;letter-spacing:.18em;color:var(--sun);text-shadow:0 0 22px rgba(255,210,63,.4)}
+.lurl{margin-top:4px;color:var(--mute);font-size:.85rem;overflow-wrap:anywhere}
+.lstatus{margin-top:10px;font-weight:700;color:var(--mint)}
+.lstatus.err{color:var(--coral)}
+.lplayers{margin-top:12px;display:grid;gap:6px;font-size:.95rem;color:var(--mute)}
+.lplayers b{color:var(--ink)}
+.pill{background:rgba(255,255,255,.14);border:1px solid var(--glass-line);padding:7px 14px;border-radius:999px;font-weight:800;font-size:.9rem;color:var(--sun)}
+.pill:empty{display:none}
+.topright{display:flex;gap:10px;align-items:center}
+.buzzinfo{padding:12px 18px;border-radius:16px;font-weight:800;font-size:1.1rem;background:rgba(255,255,255,.12);color:var(--mute)}
+.buzzinfo:empty{display:none}
+.buzzinfo.open{background:rgba(77,240,176,.18);color:var(--mint)}
+.buzzinfo.hot{background:linear-gradient(135deg,var(--pink),var(--orchid));color:#fff;font-size:clamp(1.3rem,3.4vw,2rem);box-shadow:0 0 36px rgba(255,79,163,.6)}
+.j.buzz{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink),0 0 28px rgba(255,79,163,.55)}
+
+/* Handy-Buzzer */
+#phone{align-items:center;justify-content:center;padding:20px;overflow:auto}
+.pwrap{width:min(420px,100%);display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.ptitle{font-size:2.2rem;font-weight:900;color:#fff;text-shadow:0 0 24px rgba(255,79,163,.75)}
+.pstatus{min-height:1.4em;color:var(--mute);font-weight:700}
+#ppick{width:100%;display:flex;flex-direction:column;gap:10px}
+#pname{background:rgba(20,6,60,.55);border:2px solid rgba(255,255,255,.18);border-radius:14px;padding:14px 16px;color:var(--ink);font:inherit;font-size:1.15rem;font-weight:700;text-align:center}
+#pname:focus{border-color:var(--pink)}
+.tpick{background:rgba(255,255,255,.1);border:3px solid var(--c,#fff);border-radius:16px;padding:16px;font-size:1.25rem;font-weight:900;color:var(--ink)}
+.tpick:active{background:var(--c);color:#1a0a45}
+#pplay{width:100%;display:flex;flex-direction:column;align-items:center;gap:16px}
+.pme{font-size:1.3rem;font-weight:900}
+.pbuzz{
+  width:min(78vw,330px);aspect-ratio:1;border-radius:50%;padding:24px;
+  font-size:1.2rem;font-weight:900;color:var(--mute);line-height:1.25;
+  background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 3px rgba(255,255,255,.12);
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+.pbuzz.armed{
+  font-size:clamp(2.4rem,13vw,3.6rem);color:#fff;text-shadow:0 3px 0 rgba(90,0,50,.5);
+  background:radial-gradient(circle at 35% 28%,#ffb3d9,var(--pink) 45%,#b0105f);
+  box-shadow:0 12px 0 #7a0b41,0 0 70px rgba(255,79,163,.7);animation:pulse 1s infinite;
+}
+.pbuzz.armed:active{transform:translateY(10px);box-shadow:0 2px 0 #7a0b41,0 0 40px rgba(255,79,163,.6)}
+.pbuzz.win{
+  font-size:clamp(1.6rem,8vw,2.4rem);color:#032a19;
+  background:radial-gradient(circle at 35% 28%,#c4ffe6,var(--mint) 55%,#1da574);
+  box-shadow:0 12px 0 #12805a,0 0 60px rgba(77,240,176,.6);
+}
+@keyframes pulse{50%{filter:brightness(1.15)}}
+
+/* Board */
+#game{flex-direction:column;padding:14px 18px 0;gap:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top h2{font-size:clamp(1.2rem,2.8vw,1.8rem);font-weight:900;color:#fff;text-shadow:0 0 20px rgba(255,79,163,.7);display:flex;align-items:center;flex-wrap:wrap}
+.top .btn{padding:9px 16px;font-size:.95rem}
+.board{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:auto repeat(5,1fr);gap:10px}
+.cat{
+  background:linear-gradient(135deg,var(--pink),var(--orchid) 70%,var(--violet));
+  border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:12px 8px;font-weight:900;font-size:clamp(.85rem,2vw,1.4rem);overflow-wrap:anywhere;min-height:68px;
+  text-shadow:0 2px 0 rgba(60,0,80,.35);box-shadow:0 5px 0 #7e1a96,0 12px 26px rgba(192,38,211,.35);
+}
+.tile{
+  position:relative;border-radius:18px;font-weight:900;font-size:clamp(1.4rem,4.4vw,3.2rem);
+  color:var(--sun);text-shadow:0 3px 0 rgba(40,0,90,.55),0 0 22px rgba(255,210,63,.35);
+  background:linear-gradient(165deg,#a78bfa 0%,var(--violet) 40%,var(--violet-deep) 100%);
+  box-shadow:0 7px 0 #3b1380,0 14px 28px rgba(20,0,70,.5),inset 0 2px 0 rgba(255,255,255,.35);
+  transition:transform .12s,box-shadow .12s,filter .12s;
+}
+.tile:hover:not(:disabled){transform:translateY(-4px);filter:brightness(1.12);box-shadow:0 11px 0 #3b1380,0 0 36px rgba(167,139,250,.65),inset 0 2px 0 rgba(255,255,255,.4)}
+.tile:active:not(:disabled){transform:translateY(5px);box-shadow:0 2px 0 #3b1380,inset 0 2px 0 rgba(255,255,255,.3)}
+.tile:disabled{
+  background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08);
+  color:transparent;text-shadow:none;cursor:default;transform:translateY(7px);
+}
+.cat,.tile{animation:in .5s backwards;animation-delay:var(--d,0s)}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.94)}}
+
+/* Teams */
+.teams{display:flex;gap:10px;padding:6px 0 16px}
+.team{
+  --c:var(--pink);flex:1;min-width:0;text-align:center;padding:10px 12px 12px;border-radius:20px;
+  background:var(--glass);border:1px solid var(--glass-line);border-bottom:6px solid var(--c);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:box-shadow .25s;
+}
+.team:nth-child(1){--c:#ff4fa3}.team:nth-child(2){--c:#5ee7ff}.team:nth-child(3){--c:#ffd23f}
+.team:nth-child(4){--c:#4df0b0}.team:nth-child(5){--c:#ff9a4d}.team:nth-child(6){--c:#b9a8f0}
+.team .n{font-size:clamp(.85rem,1.8vw,1.15rem);font-weight:800;color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team .s{font-size:clamp(1.6rem,4vw,2.7rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+.team .s.neg{color:var(--coral)}
+.team.lead{box-shadow:0 0 0 2px var(--c),0 0 34px color-mix(in srgb,var(--c) 55%,transparent)}
+.team.pop{animation:pop .4s}
+@keyframes pop{40%{transform:scale(1.07)}}
+
+/* Frage */
+#modal{
+  position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:5;
+  background:rgba(18,4,52,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+#modal.on{display:flex}
+.q{
+  width:min(920px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:20px;
+  padding:clamp(20px,4vw,40px);border-radius:32px;
+  background:linear-gradient(160deg,rgba(139,92,246,.95),rgba(76,29,149,.97) 55%,rgba(46,16,101,.98));
+  border:1px solid rgba(255,255,255,.28);
+  box-shadow:0 40px 100px rgba(10,0,40,.65),0 0 70px rgba(168,85,247,.45),inset 0 1px 0 rgba(255,255,255,.35);
+  animation:rise .28s cubic-bezier(.2,1.3,.4,1);
+}
+@keyframes rise{from{opacity:0;transform:scale(.9) translateY(20px)}}
+.q .meta{
+  align-self:flex-start;background:rgba(255,255,255,.15);padding:7px 16px;border-radius:999px;
+  font-weight:800;color:var(--sun);
+}
+.q .text{font-size:clamp(1.5rem,4.2vw,2.8rem);font-weight:800;line-height:1.2;text-wrap:balance}
+.q .ans{font-size:clamp(1.3rem,3.2vw,2.2rem);color:var(--mint);font-weight:900;text-shadow:0 0 24px rgba(77,240,176,.55);min-height:1.3em}
+.judge{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.j{background:rgba(20,6,60,.55);border:1px solid var(--glass-line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.j .jn{font-weight:800;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.j .pair{display:flex;gap:8px}
+.j button{flex:1;border-radius:12px;padding:11px 0;font-weight:900;font-size:1rem;transition:transform .1s,filter .1s}
+.j button:hover{filter:brightness(1.1);transform:translateY(-2px)}
+.j .ok{background:var(--mint);color:#032a19;box-shadow:0 4px 0 #1da574}
+.j .no{background:var(--coral);color:#3a030c;box-shadow:0 4px 0 #c52a40}
+.j.done{opacity:.4}
+.j.done button{pointer-events:none}
+.foot{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.media{display:flex;flex-direction:column;align-items:center;gap:12px}
+.media:empty{display:none}
+.media img,.media video{max-width:100%;max-height:42vh;border-radius:18px;object-fit:contain;box-shadow:0 16px 40px rgba(10,0,40,.5)}
+.media audio{width:min(520px,100%)}
+.media .miss{color:var(--coral);font-weight:800}
+
+/* Ende */
+.rank{list-style:none;padding:0;margin:0 0 8px;display:flex;flex-direction:column;gap:10px}
+.rank li{display:flex;justify-content:space-between;gap:12px;background:rgba(20,6,60,.55);border:1px solid var(--glass-line);padding:14px 18px;border-radius:16px;font-size:1.2rem;font-weight:800}
+.rank li:first-child{background:linear-gradient(135deg,rgba(255,210,63,.3),rgba(255,79,163,.25));border-color:var(--sun);box-shadow:0 0 34px rgba(255,210,63,.35);font-size:1.4rem}
+
+@media (max-width:640px){
+  #game{padding:10px 10px 0}
+  .board{gap:6px}.teams{gap:6px}
+  .tile{font-size:1.2rem;border-radius:12px;box-shadow:0 4px 0 #3b1380,inset 0 2px 0 rgba(255,255,255,.3)}
+  .cat{border-radius:12px;padding:8px 4px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+  HIER DEINE FRAGEN EINTRAGEN
+  Aufbau je Kategorie:  ["Kategoriename", ["Frage 1","Antwort 1"], ["Frage 2","Antwort 2"], ["Frage 3","Antwort 3"], ["Frage 4","Antwort 4"], ["Frage 5","Antwort 5"]]
+  Die Fragen sind von leicht (oben) nach schwer (unten) sortiert.
+  Punkte pro Zeile stehen bei POINTS (Board 1 und Board 2).
+  Optional (Bild, Ton oder Video zum Erraten): ein dritter Eintrag je Frage, zum Beispiel
+    ["Welches Tier ist das?","Faultier", {bild:"medien/tier.jpg"}]
+    ["Welches Lied ist das?","Hallelujah", {ton:"medien/lied.mp3"}]
+    ["Wer ist das?","Oma", {bild:"medien/kind.jpg", antwortBild:"medien/oma.jpg"}]
+  Möglich sind: bild, ton, video (zur Frage) und antwortBild (erscheint erst bei „Antwort zeigen“).
+  Die Dateien am besten in einen Ordner „medien“ neben diese HTML-Datei legen.
+  Eigene Punkte (optional), Vorrang: Frage vor Kategorie vor Standard (POINTS):
+    Je Kategorie, als letzter Eintrag ganz am Ende der Kategorie:
+      ["Sport", [...], [...], [...], [...], [...], {punkte:[50, 150, 250, 400, 600]}]
+    Je einzelne Frage, im Medien-Objekt (auch ohne Medien möglich):
+      ["Frage","Antwort", {punkte:350}]
+  Der Abzug bei falscher Antwort ist immer die Hälfte (gerundet).
+  Bitte keine Anführungszeichen " in den Texten verwenden (nutze „ “ oder ').
+============================================================ -->
+<script>
+// Für den Handy-Buzzer: Adresse, unter der diese Datei online liegt,
+// z. B. "https://deinname.github.io/jeopardy/". Leer lassen, wenn du das Spiel selbst über diese Adresse öffnest.
+const BUZZER_URL = "";
+
+const POINTS = [
+  [100, 200, 300, 400, 500],   // Board 1
+  [200, 400, 600, 800, 1000]    // Board 2
+];
+
+const BOARDS = [
+  { title: "Board 1", categories: [
+    ["Kategorie 1", ["Frage 1.1 hier eintragen","Antwort 1.1"], ["Frage 1.2 hier eintragen","Antwort 1.2"], ["Frage 1.3 hier eintragen","Antwort 1.3"], ["Frage 1.4 hier eintragen","Antwort 1.4"], ["Frage 1.5 hier eintragen","Antwort 1.5"]],
+    ["Kategorie 2", ["Frage 2.1 hier eintragen","Antwort 2.1"], ["Frage 2.2 hier eintragen","Antwort 2.2"], ["Frage 2.3 hier eintragen","Antwort 2.3"], ["Frage 2.4 hier eintragen","Antwort 2.4"], ["Frage 2.5 hier eintragen","Antwort 2.5"]],
+    ["Kategorie 3", ["Frage 3.1 hier eintragen","Antwort 3.1"], ["Frage 3.2 hier eintragen","Antwort 3.2"], ["Frage 3.3 hier eintragen","Antwort 3.3"], ["Frage 3.4 hier eintragen","Antwort 3.4"], ["Frage 3.5 hier eintragen","Antwort 3.5"]],
+    ["Kategorie 4", ["Frage 4.1 hier eintragen","Antwort 4.1"], ["Frage 4.2 hier eintragen","Antwort 4.2"], ["Frage 4.3 hier eintragen","Antwort 4.3"], ["Frage 4.4 hier eintragen","Antwort 4.4"], ["Frage 4.5 hier eintragen","Antwort 4.5"]],
+    ["Kategorie 5", ["Frage 5.1 hier eintragen","Antwort 5.1"], ["Frage 5.2 hier eintragen","Antwort 5.2"], ["Frage 5.3 hier eintragen","Antwort 5.3"], ["Frage 5.4 hier eintragen","Antwort 5.4"], ["Frage 5.5 hier eintragen","Antwort 5.5"]]
+  ]},
+  { title: "Board 2", categories: [
+    ["Kategorie 6", ["Frage 6.1 hier eintragen","Antwort 6.1"], ["Frage 6.2 hier eintragen","Antwort 6.2"], ["Frage 6.3 hier eintragen","Antwort 6.3"], ["Frage 6.4 hier eintragen","Antwort 6.4"], ["Frage 6.5 hier eintragen","Antwort 6.5"]],
+    ["Kategorie 7", ["Frage 7.1 hier eintragen","Antwort 7.1"], ["Frage 7.2 hier eintragen","Antwort 7.2"], ["Frage 7.3 hier eintragen","Antwort 7.3"], ["Frage 7.4 hier eintragen","Antwort 7.4"], ["Frage 7.5 hier eintragen","Antwort 7.5"]],
+    ["Kategorie 8", ["Frage 8.1 hier eintragen","Antwort 8.1"], ["Frage 8.2 hier eintragen","Antwort 8.2"], ["Frage 8.3 hier eintragen","Antwort 8.3"], ["Frage 8.4 hier eintragen","Antwort 8.4"], ["Frage 8.5 hier eintragen","Antwort 8.5"]],
+    ["Kategorie 9", ["Frage 9.1 hier eintragen","Antwort 9.1"], ["Frage 9.2 hier eintragen","Antwort 9.2"], ["Frage 9.3 hier eintragen","Antwort 9.3"], ["Frage 9.4 hier eintragen","Antwort 9.4"], ["Frage 9.5 hier eintragen","Antwort 9.5"]],
+    ["Kategorie 10", ["Frage 10.1 hier eintragen","Antwort 10.1"], ["Frage 10.2 hier eintragen","Antwort 10.2"], ["Frage 10.3 hier eintragen","Antwort 10.3"], ["Frage 10.4 hier eintragen","Antwort 10.4"], ["Frage 10.5 hier eintragen","Antwort 10.5"]]
+  ]}
+];
+</script>
+
+<!-- Startbildschirm -->
+<section id="start" class="screen on">
+  <div class="card">
+    <h1>Familien-Jeopardy</h1>
+    <p>Gebt eure Teams ein und legt los. Mindestens 2, höchstens 6 Teams.</p>
+    <div id="teamInputs"></div>
+    <label class="switch">
+      <input type="checkbox" id="penalty" checked>
+      <span class="track"></span>
+      <span class="lbl">Minuspunkte
+        <small>An: Eine falsche Antwort kostet die Hälfte der Punkte, auch bis ins Minus. Aus: Falsche Antworten kosten nichts.</small>
+      </span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" id="buzzSwitch">
+      <span class="track"></span>
+      <span class="lbl">Handy-Buzzer
+        <small>Mitspielende buzzern mit dem eigenen Handy. Braucht Internet und eine online abgelegte Kopie dieser Datei.</small>
+      </span>
+    </label>
+    <div id="lobby" class="lobby" style="display:none">
+      <div class="lobbytop">
+        <div id="qr" class="qr"></div>
+        <div class="lobbyinfo">
+          <div>Raumcode</div>
+          <div class="lcode" id="lcode"></div>
+          <div class="lurl" id="lurl"></div>
+        </div>
+      </div>
+      <div class="lstatus" id="lstatus"></div>
+      <div class="lplayers" id="lplayers"></div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="addTeam" type="button">+ Team</button>
+      <button class="btn go" id="startBtn" type="button">Spiel starten</button>
+    </div>
+  </div>
+</section>
+
+<!-- Spiel -->
+<section id="game" class="screen">
+  <div class="top">
+    <h2 id="boardTitle"></h2>
+    <div class="topright"><span class="pill" id="roomPill"></span><button class="btn ghost" id="quitBtn" type="button">Spiel beenden</button></div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="teams" id="teams"></div>
+</section>
+
+<!-- Frage -->
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="qtext">
+  <div class="q">
+    <div class="meta" id="qmeta"></div>
+    <div class="buzzinfo" id="buzzInfo"></div>
+    <div class="text" id="qtext"></div>
+    <div class="media" id="qmedia"></div>
+    <div class="ans" id="qans"></div>
+    <div class="media" id="qansmedia"></div>
+    <div class="judge" id="judge"></div>
+    <div class="foot">
+      <button class="btn ghost" id="backBtn" type="button">Zurück zum Board</button>
+      <span style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn ghost" id="armBtn" type="button" style="display:none">Buzzer freigeben</button>
+        <button class="btn ghost" id="showBtn" type="button">Antwort zeigen</button>
+        <button class="btn ghost" id="skipBtn" type="button">Überspringen</button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Ende -->
+<section id="end" class="screen">
+  <div class="card">
+    <h1 id="endTitle">Endstand</h1>
+    <p>So haben sich die Teams geschlagen.</p>
+    <ol class="rank" id="rank"></ol>
+    <div class="actions"><button class="btn go" id="againBtn" type="button">Neues Spiel</button></div>
+  </div>
+</section>
+
+<!-- Handy-Buzzer (Mitspielende) -->
+<section id="phone" class="screen">
+  <div class="pwrap">
+    <h1 class="ptitle">Buzzer</h1>
+    <div id="pstatus" class="pstatus">Verbinde …</div>
+    <div id="ppick" style="display:none">
+      <input id="pname" maxlength="20" placeholder="Dein Name" autocomplete="off">
+      <div id="pteams" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+    <div id="pplay" style="display:none">
+      <div id="pme" class="pme"></div>
+      <button id="pbuzz" class="pbuzz" type="button"></button>
+      <button id="pswitch" class="btn ghost" type="button">Team wechseln</button>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const COLS = 5, ROWS = 5;
+let teams = [], boardIdx = 0, used = [], cur = null, penalty = true, inGame = false;
+
+/* ---------- Handy-Buzzer (Host) ---------- */
+const TEAMCOLORS = ['#ff4fa3', '#5ee7ff', '#ffd23f', '#4df0b0', '#ff9a4d', '#b9a8f0'];
+const buzz = { on: false, peer: null, code: '', conns: new Map(), phase: 'off', winner: -1, winnerName: '', used: false, qrFor: '' };
+
+function curTeamNames(){
+  return inGame && teams.length ? teams.map(t => t.name) : names.map((n, i) => n.trim() || 'Team ' + (i + 1));
+}
+function buzzBase(){
+  return BUZZER_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : '');
+}
+function newCode(){
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = '';
+  for (let i = 0; i < 4; i++) c += a[Math.floor(Math.random() * a.length)];
+  return c;
+}
+function stateMsg(){
+  return {
+    t: 'state',
+    teams: curTeamNames().map((n, i) => ({ name: n, color: TEAMCOLORS[i % TEAMCOLORS.length] })),
+    phase: buzz.phase, winner: buzz.winner, winnerName: buzz.winnerName,
+    blocked: cur ? [...cur.wrong, ...cur.right] : []
+  };
+}
+function broadcast(){
+  if (!buzz.on) return;
+  const m = stateMsg();
+  buzz.conns.forEach((info, conn) => { if (conn.open) conn.send(m); });
+}
+function setLobby(msg, err){
+  $('lstatus').textContent = msg;
+  $('lstatus').className = 'lstatus' + (err ? ' err' : '');
+}
+function renderLobby(){
+  const box = $('lobby'), pill = $('roomPill');
+  if (!buzz.on){ box.style.display = 'none'; pill.textContent = ''; return; }
+  box.style.display = '';
+  $('lcode').textContent = buzz.code || '…';
+  const base = buzzBase();
+  const url = base && buzz.code ? base + '?r=' + buzz.code : '';
+  $('lurl').textContent = url || 'Trage oben im Code bei BUZZER_URL die Online-Adresse dieser Datei ein, oder öffne das Spiel über diese Adresse.';
+  const qr = $('qr');
+  if (url && buzz.qrFor !== url && typeof QRCode !== 'undefined'){
+    qr.textContent = ''; new QRCode(qr, { text: url, width: 150, height: 150 }); buzz.qrFor = url;
+  }
+  if (!url){ qr.textContent = ''; buzz.qrFor = ''; }
+  qr.style.display = url ? '' : 'none';
+  const lp = $('lplayers'); lp.textContent = '';
+  const infos = [...buzz.conns.values()];
+  curTeamNames().forEach((n, i) => {
+    const who = infos.filter(x => x.team === i).map(x => x.name || 'Spieler');
+    const row = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = n;
+    row.append(b, ': ' + (who.length ? who.join(', ') : '–'));
+    lp.appendChild(row);
+  });
+  pill.textContent = '📱 ' + buzz.code + ' · ' + infos.filter(x => x.team >= 0).length + ' verbunden';
+}
+function startBuzz(){
+  if (buzz.peer) return;
+  if (typeof Peer === 'undefined'){ buzz.code = ''; renderLobby(); setLobby('Der Buzzer braucht Internet (die Verbindungs-Bibliothek konnte nicht geladen werden).', true); return; }
+  buzz.code = newCode();
+  setLobby('Verbinde …');
+  const peer = new Peer('fjp-' + buzz.code);
+  buzz.peer = peer;
+  peer.on('open', () => { setLobby('Bereit: Handys können jetzt beitreten.'); renderLobby(); });
+  peer.on('connection', conn => {
+    buzz.conns.set(conn, { team: -1, name: '' });
+    conn.on('open', () => { conn.send(stateMsg()); renderLobby(); });
+    conn.on('data', d => onPhoneMsg(conn, d));
+    conn.on('close', () => { buzz.conns.delete(conn); renderLobby(); });
+    conn.on('error', () => { buzz.conns.delete(conn); renderLobby(); });
+  });
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id'){ buzz.peer = null; try { peer.destroy(); } catch (e) {} startBuzz(); return; }
+    setLobby('Verbindungsproblem (' + err.type + '). Prüfe das Internet und schalte den Buzzer aus und wieder an.', true);
+  });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+  renderLobby();
+}
+function stopBuzz(){
+  if (buzz.peer){ try { buzz.peer.destroy(); } catch (e) {} }
+  buzz.peer = null; buzz.conns.clear(); buzz.phase = 'off'; buzz.code = ''; buzz.qrFor = '';
+  setLobby('');
+}
+function onPhoneMsg(conn, d){
+  const info = buzz.conns.get(conn);
+  if (!info || !d) return;
+  if (d.t === 'join'){
+    const n = curTeamNames().length;
+    info.team = Number.isInteger(d.team) && d.team >= 0 && d.team < n ? d.team : -1;
+    info.name = String(d.name || '').slice(0, 20);
+    renderLobby(); conn.send(stateMsg());
+  } else if (d.t === 'buzz' && cur && buzz.phase === 'armed' && info.team >= 0
+             && !cur.wrong.has(info.team) && !cur.right.has(info.team)){
+    buzz.winner = info.team; buzz.winnerName = info.name; buzz.phase = 'locked';
+    beep(); renderJudge(); updateBuzzUI();
+  }
+}
+let actx;
+function beep(){
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = 880;
+    g.gain.setValueAtTime(.18, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .35);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .36);
+  } catch (e) {}
+}
+function updateBuzzUI(){
+  $('armBtn').style.display = buzz.on ? '' : 'none';
+  $('armBtn').textContent = buzz.phase === 'armed' ? 'Buzzer sperren' : 'Buzzer freigeben';
+  const bi = $('buzzInfo');
+  if (!buzz.on){ bi.className = 'buzzinfo'; bi.textContent = ''; }
+  else if (buzz.phase === 'locked' && teams[buzz.winner]){
+    bi.className = 'buzzinfo hot';
+    bi.textContent = '🔔 ' + (buzz.winnerName ? buzz.winnerName + ' · ' : '') + teams[buzz.winner].name + ' hat gebuzzert';
+  } else if (buzz.phase === 'armed'){ bi.className = 'buzzinfo open'; bi.textContent = 'Buzzer ist offen: Wer ist am schnellsten?'; }
+  else { bi.className = 'buzzinfo'; bi.textContent = 'Buzzer ist noch gesperrt'; }
+  broadcast();
+}
+$('buzzSwitch').addEventListener('change', e => {
+  buzz.on = e.target.checked;
+  if (buzz.on) startBuzz(); else stopBuzz();
+  renderLobby();
+});
+$('armBtn').addEventListener('click', () => {
+  if (!cur) return;
+  if (buzz.phase === 'armed') buzz.phase = 'idle';
+  else { buzz.phase = 'armed'; buzz.used = true; buzz.winner = -1; buzz.winnerName = ''; }
+  renderJudge(); updateBuzzUI();
+});
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+}
+
+/* ---------- Start ---------- */
+let names = ["Team 1", "Team 2"];
+function renderInputs(){
+  const box = $('teamInputs');
+  box.textContent = '';
+  names.forEach((n, i) => {
+    const row = document.createElement('div');
+    row.className = 'teamrow';
+    const inp = document.createElement('input');
+    inp.value = n; inp.maxLength = 24;
+    inp.setAttribute('aria-label', 'Name von Team ' + (i + 1));
+    inp.addEventListener('input', () => { names[i] = inp.value; renderLobby(); broadcast(); });
+    row.appendChild(inp);
+    if (names.length > 2){
+      const del = document.createElement('button');
+      del.type = 'button'; del.textContent = '×';
+      del.setAttribute('aria-label', 'Team entfernen');
+      del.addEventListener('click', () => { names.splice(i, 1); renderInputs(); });
+      row.appendChild(del);
+    }
+    box.appendChild(row);
+  });
+  $('addTeam').style.display = names.length >= 6 ? 'none' : '';
+  renderLobby(); broadcast();
+}
+$('addTeam').addEventListener('click', () => {
+  if (names.length < 6){ names.push('Team ' + (names.length + 1)); renderInputs(); }
+});
+$('startBtn').addEventListener('click', () => {
+  penalty = $('penalty').checked;
+  inGame = true;
+  teams = names.map((n, i) => ({ name: n.trim() || 'Team ' + (i + 1), score: 0 }));
+  boardIdx = 0; loadBoard(); show('game'); renderLobby(); broadcast();
+});
+
+/* ---------- Board ---------- */
+function loadBoard(){
+  used = Array.from({length: COLS}, () => Array(ROWS).fill(false));
+  $('boardTitle').textContent = BOARDS[boardIdx].title + ' von ' + BOARDS.length;
+  const board = $('board');
+  board.textContent = '';
+  BOARDS[boardIdx].categories.forEach((c, ci) => {
+    const d = document.createElement('div');
+    d.className = 'cat'; d.textContent = c[0];
+    d.style.setProperty('--d', (ci * 0.05) + 's');
+    board.appendChild(d);
+  });
+  for (let r = 0; r < ROWS; r++){
+    for (let c = 0; c < COLS; c++){
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tile'; b.id = 't' + c + '_' + r;
+      b.style.setProperty('--d', (0.25 + c * 0.05 + r * 0.07) + 's');
+      b.textContent = ptsFor(c, r);
+      b.addEventListener('click', () => openQ(c, r));
+      board.appendChild(b);
+    }
+  }
+  renderTeams();
+}
+
+function fmt(n){ return n.toLocaleString('de-DE'); }
+
+function renderTeams(popIdx){
+  const max = Math.max(...teams.map(t => t.score));
+  const box = $('teams');
+  box.textContent = '';
+  teams.forEach((t, i) => {
+    const d = document.createElement('div');
+    d.className = 'team' + (max > 0 && t.score === max ? ' lead' : '') + (i === popIdx ? ' pop' : '');
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = t.name;
+    const s = document.createElement('div'); s.className = 's' + (t.score < 0 ? ' neg' : ''); s.textContent = fmt(t.score);
+    d.append(n, s); box.appendChild(d);
+  });
+}
+
+/* ---------- Frage ---------- */
+function ptsFor(c, r){
+  const cat = BOARDS[boardIdx].categories[c];
+  const qm = cat[r + 1][2] || {};
+  const co = cat.find((x, i) => i > 0 && !Array.isArray(x)) || {};
+  return qm.punkte ?? (co.punkte && co.punkte[r]) ?? POINTS[boardIdx][r];
+}
+const half = n => Math.round(n / 2);
+
+function mkMedia(tag, src){
+  const el = document.createElement(tag);
+  el.src = src;
+  if (tag === 'img') el.alt = 'Bild zur Frage';
+  else { el.controls = true; el.preload = 'auto'; }
+  el.addEventListener('error', () => {
+    const msg = document.createElement('div');
+    msg.className = 'miss'; msg.textContent = 'Datei nicht gefunden: ' + src;
+    el.replaceWith(msg);
+  });
+  return el;
+}
+
+function hideModal(){
+  $('modal').querySelectorAll('audio,video').forEach(x => x.pause());
+  $('qmedia').textContent = '';
+  $('qansmedia').textContent = '';
+  $('modal').classList.remove('on');
+  buzz.phase = 'off'; buzz.winner = -1; buzz.winnerName = '';
+  broadcast();
+}
+
+function openQ(c, r){
+  const cat = BOARDS[boardIdx].categories[c];
+  const [q, a, m = {}] = cat[r + 1];
+  const pts = ptsFor(c, r);
+  cur = { c, r, pts, wrong: new Set(), right: new Set() };
+  buzz.phase = buzz.on ? 'idle' : 'off'; buzz.winner = -1; buzz.winnerName = ''; buzz.used = false;
+  updateBuzzUI();
+  $('qmeta').textContent = cat[0] + ' für ' + pts + ' Punkte';
+  $('qtext').textContent = q;
+  $('qans').textContent = '';
+  $('qansmedia').textContent = '';
+  const qm = $('qmedia');
+  qm.textContent = '';
+  if (m.bild) qm.appendChild(mkMedia('img', m.bild));
+  if (m.video) qm.appendChild(mkMedia('video', m.video));
+  if (m.ton) qm.appendChild(mkMedia('audio', m.ton));
+  $('showBtn').style.display = '';
+  $('showBtn').onclick = () => {
+    $('qans').textContent = a;
+    if (m.antwortBild) $('qansmedia').appendChild(mkMedia('img', m.antwortBild));
+    $('showBtn').style.display = 'none';
+  };
+  renderJudge();
+  $('modal').classList.add('on');
+  $('showBtn').focus();
+}
+
+function renderJudge(){
+  const box = $('judge');
+  box.textContent = '';
+  teams.forEach((t, i) => {
+    const d = document.createElement('div');
+    d.className = 'j' + (cur.wrong.has(i) || cur.right.has(i) ? ' done' : '') + (buzz.on && buzz.winner === i ? ' buzz' : '');
+    const n = document.createElement('div'); n.className = 'jn'; n.textContent = t.name;
+    const pair = document.createElement('div'); pair.className = 'pair';
+    const ok = document.createElement('button');
+    ok.type = 'button'; ok.className = 'ok'; ok.textContent = '✓ +' + cur.pts;
+    ok.addEventListener('click', () => { t.score += cur.pts; cur.right.add(i); judged(i, true); });
+    const no = document.createElement('button');
+    no.type = 'button'; no.className = 'no'; no.textContent = penalty ? '✗ −' + half(cur.pts) : '✗ falsch';
+    no.addEventListener('click', () => { if (penalty) t.score -= half(cur.pts); cur.wrong.add(i); judged(i, false); });
+    pair.append(ok, no); d.append(n, pair); box.appendChild(d);
+  });
+  $('skipBtn').textContent = cur.right.size ? 'Frage abschließen' : 'Überspringen';
+}
+
+function judged(i, right){
+  if (cur.wrong.size + cur.right.size >= teams.length){ closeQ(i); return; }
+  if (buzz.on){
+    buzz.winner = -1; buzz.winnerName = '';
+    buzz.phase = (!right && buzz.used) ? 'armed' : 'idle';
+  }
+  renderJudge(); renderTeams(i); updateBuzzUI();
+}
+
+function closeQ(popIdx){
+  const { c, r } = cur;
+  used[c][r] = true;
+  const tile = $('t' + c + '_' + r);
+  tile.disabled = true; tile.textContent = '';
+  hideModal();
+  cur = null;
+  renderTeams(popIdx);
+  if (used.every(col => col.every(Boolean))) boardDone();
+}
+
+$('skipBtn').addEventListener('click', () => closeQ());
+$('backBtn').addEventListener('click', () => { hideModal(); cur = null; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur) $('backBtn').click(); });
+
+/* ---------- Boardwechsel & Ende ---------- */
+function boardDone(){
+  const last = boardIdx >= BOARDS.length - 1;
+  const bar = $('boardTitle');
+  bar.textContent = BOARDS[boardIdx].title + ' ist durch';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'btn';
+  btn.style.marginLeft = '14px';
+  btn.textContent = last ? 'Endstand anzeigen' : 'Weiter zu ' + BOARDS[boardIdx + 1].title;
+  btn.addEventListener('click', () => { last ? finish() : (boardIdx++, loadBoard()); });
+  bar.appendChild(btn);
+}
+
+function finish(){
+  const sorted = [...teams].sort((a, b) => b.score - a.score);
+  const list = $('rank');
+  list.textContent = '';
+  sorted.forEach((t, i) => {
+    const li = document.createElement('li');
+    const l = document.createElement('span'); l.textContent = (i + 1) + '. ' + t.name;
+    const r = document.createElement('span'); r.textContent = fmt(t.score);
+    li.append(l, r); list.appendChild(li);
+  });
+  show('end');
+}
+
+$('quitBtn').addEventListener('click', () => { if (confirm('Spiel wirklich beenden und zum Endstand?')) finish(); });
+$('againBtn').addEventListener('click', () => { inGame = false; show('start'); renderLobby(); broadcast(); });
+
+/* ---------- Handy-Buzzer (Mitspielende) ---------- */
+function initPhone(code){
+  show('phone');
+  let peer = null, conn = null, state = null, team = -1, name = '', pending = false, retry = null;
+  const status = t => { $('pstatus').textContent = t; };
+  const send = m => { if (conn && conn.open) conn.send(m); };
+
+  function lost(){
+    status('Verbindung verloren, verbinde neu …');
+    clearTimeout(retry); retry = setTimeout(connect, 2000);
+  }
+  function connect(){
+    clearTimeout(retry);
+    try { if (peer) peer.destroy(); } catch (e) {}
+    if (typeof Peer === 'undefined'){ status('Keine Verbindung: Bitte Internet prüfen und Seite neu laden.'); return; }
+    status('Verbinde …');
+    peer = new Peer();
+    peer.on('open', () => {
+      conn = peer.connect('fjp-' + code, { reliable: true });
+      conn.on('open', () => { status(''); if (team >= 0) send({ t: 'join', team, name }); });
+      conn.on('data', d => { if (d && d.t === 'state'){ state = d; pending = false; render(); } });
+      conn.on('close', lost);
+      conn.on('error', lost);
+    });
+    peer.on('error', e => {
+      status(e.type === 'peer-unavailable' ? 'Raum nicht gefunden. Läuft das Spiel mit dem Handy-Buzzer?' : 'Verbindungsproblem, neuer Versuch …');
+      clearTimeout(retry); retry = setTimeout(connect, 3000);
+    });
+  }
+
+  function render(){
+    if (!state) return;
+    if (team >= state.teams.length) team = -1;
+    const picking = team < 0;
+    $('ppick').style.display = picking ? '' : 'none';
+    $('pplay').style.display = picking ? 'none' : '';
+    if (picking){
+      const box = $('pteams'); box.textContent = '';
+      state.teams.forEach((t, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'tpick'; b.textContent = t.name;
+        b.style.setProperty('--c', t.color);
+        b.addEventListener('click', () => {
+          name = $('pname').value.trim(); team = i;
+          send({ t: 'join', team, name }); render();
+        });
+        box.appendChild(b);
+      });
+      return;
+    }
+    const t = state.teams[team];
+    $('pme').textContent = (name ? name + ' · ' : '') + t.name;
+    $('pme').style.color = t.color;
+    const b = $('pbuzz'), blocked = state.blocked.includes(team);
+    b.className = 'pbuzz'; b.disabled = true;
+    if (state.phase === 'armed' && blocked) b.textContent = 'Dein Team war schon dran';
+    else if (state.phase === 'armed' && pending) b.textContent = 'Gesendet …';
+    else if (state.phase === 'armed'){ b.disabled = false; b.className = 'pbuzz armed'; b.textContent = 'BUZZ!'; }
+    else if (state.phase === 'locked'){
+      if (state.winner === team){ b.className = 'pbuzz win'; b.textContent = 'Dein Team ist dran!'; }
+      else b.textContent = (state.teams[state.winner] ? state.teams[state.winner].name : 'Ein Team') + ' war schneller';
+    }
+    else if (state.phase === 'idle') b.textContent = 'Gleich geht’s los …';
+    else b.textContent = 'Warte auf die nächste Frage';
+  }
+
+  function press(){
+    if (!state || state.phase !== 'armed' || pending || state.blocked.includes(team)) return;
+    pending = true; send({ t: 'buzz' });
+    if (navigator.vibrate) navigator.vibrate(60);
+    render();
+  }
+  $('pbuzz').addEventListener('pointerdown', press);
+  $('pbuzz').addEventListener('click', press);
+  $('pswitch').addEventListener('click', () => { team = -1; render(); });
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  connect();
+}
+
+const roomParam = new URLSearchParams(location.search).get('r');
+if (roomParam) initPhone(roomParam.toUpperCase().replace(/[^A-Z]/g, ''));
+else renderInputs();
+</script>
+</body>
+</html>
