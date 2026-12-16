@@ -124,6 +124,36 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 }
 @keyframes pulse{50%{filter:brightness(1.15)}}
 
+/* Spielleitung (Handy/Tablet) */
+#admin{overflow:auto}
+.awrap{width:min(900px,100%);margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.atitle{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.atitle h1{font-size:1.5rem;font-weight:900;color:#fff;text-shadow:0 0 20px rgba(255,79,163,.7)}
+.ateams{display:flex;gap:8px;flex-wrap:wrap}
+.achip{--c:var(--pink);flex:1;min-width:84px;text-align:center;padding:6px 8px 8px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-line);border-bottom:5px solid var(--c)}
+.achip .an{font-size:.85rem;font-weight:800;color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.achip .as{font-size:1.4rem;font-weight:900;font-variant-numeric:tabular-nums}
+.achip .as.neg{color:var(--coral)}
+.agrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.acat{background:linear-gradient(135deg,var(--pink),var(--orchid));border-radius:10px;padding:8px 3px;text-align:center;font-weight:900;font-size:.8rem;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+.atile{min-height:52px;border-radius:12px;font-weight:900;font-size:1.15rem;color:var(--sun);background:linear-gradient(165deg,#a78bfa,var(--violet) 40%,var(--violet-deep));box-shadow:0 4px 0 #3b1380}
+.atile:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #3b1380}
+.atile:disabled{background:rgba(255,255,255,.05);box-shadow:none;color:transparent}
+.aq{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ameta{align-self:flex-start;background:rgba(255,255,255,.15);padding:6px 14px;border-radius:999px;font-weight:800;color:var(--sun)}
+.alabel{font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:-6px}
+.aqq{font-size:1.2rem;font-weight:700;line-height:1.3}
+.aans{background:rgba(77,240,176,.15);border:2px solid var(--mint);border-radius:14px;padding:12px 14px;font-size:1.5rem;font-weight:900;color:var(--mint)}
+.ajudge{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(20,6,60,.55);border:1px solid var(--glass-line)}
+.ajudge.buzz{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.ajudge .jn{flex:1;min-width:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ajudge button{border-radius:10px;padding:10px 12px;font-weight:900}
+.ajudge button:disabled{opacity:.3}
+.ajudge .aok{background:var(--mint);color:#032a19}
+.ajudge .ano{background:var(--coral);color:#3a030c}
+.aactions{display:flex;flex-wrap:wrap;gap:8px}
+.aactions .btn{padding:11px 14px;font-size:.95rem}
+
 /* Board */
 #game{flex-direction:column;padding:14px 18px 0;gap:12px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -298,6 +328,14 @@ const BOARDS = [
           <div class="lurl" id="lurl"></div>
         </div>
       </div>
+      <div class="lobbytop" style="margin-top:14px">
+        <div id="qra" class="qr"></div>
+        <div class="lobbyinfo">
+          <div><b>Spielleitung</b> (Handy oder Tablet)</div>
+          <div class="lurl">Nur für dich: Dieser QR-Code gibt Zugriff auf alle Antworten. Nicht an Mitspielende zeigen.</div>
+          <div class="lstatus" id="ladmin"></div>
+        </div>
+      </div>
       <div class="lstatus" id="lstatus"></div>
       <div class="lplayers" id="lplayers"></div>
     </div>
@@ -366,16 +404,27 @@ const BOARDS = [
   </div>
 </section>
 
+<!-- Spielleitung (Handy/Tablet) -->
+<section id="admin" class="screen">
+  <div class="awrap">
+    <div class="atitle"><h1>Spielleitung</h1><div id="astatus" class="pstatus">Verbinde …</div></div>
+    <div id="ateams" class="ateams"></div>
+    <div id="amsg" class="pstatus"></div>
+    <div id="aboard"></div>
+    <div id="aq" class="aq" style="display:none"></div>
+  </div>
+</section>
+
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const COLS = 5, ROWS = 5;
-let teams = [], boardIdx = 0, used = [], cur = null, penalty = true, inGame = false;
+let teams = [], boardIdx = 0, used = [], cur = null, penalty = true, inGame = false, ended = false;
 
 /* ---------- Handy-Buzzer (Host) ---------- */
 const TEAMCOLORS = ['#ff4fa3', '#5ee7ff', '#ffd23f', '#4df0b0', '#ff9a4d', '#b9a8f0'];
-const buzz = { on: false, peer: null, code: '', conns: new Map(), phase: 'off', winner: -1, winnerName: '', used: false, qrFor: '' };
+const buzz = { on: false, peer: null, code: '', adminKey: '', conns: new Map(), phase: 'off', winner: -1, winnerName: '', used: false, qrFor: '', qrForA: '' };
 
 function curTeamNames(){
   return inGame && teams.length ? teams.map(t => t.name) : names.map((n, i) => n.trim() || 'Team ' + (i + 1));
@@ -396,10 +445,56 @@ function stateMsg(){
     blocked: cur ? [...cur.wrong, ...cur.right] : []
   };
 }
+function newKey(){
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = '';
+  for (let i = 0; i < 8; i++) c += a[Math.floor(Math.random() * a.length)];
+  return c;
+}
+function adminMsg(){
+  const m = { t: 'admin', inGame, ended, penalty, buzzOn: buzz.on };
+  if (!inGame) return m;
+  const b = BOARDS[boardIdx];
+  m.boardTitle = b.title;
+  m.nextTitle = BOARDS[boardIdx + 1] ? BOARDS[boardIdx + 1].title : '';
+  m.last = boardIdx >= BOARDS.length - 1;
+  m.cats = b.categories.map(c => c[0]);
+  m.pts = b.categories.map((_, c) => Array.from({ length: ROWS }, (_, r) => ptsFor(c, r)));
+  m.used = used.map(col => col.slice());
+  m.boardDone = used.length > 0 && used.every(col => col.every(Boolean));
+  m.teams = teams.map((t, i) => ({ name: t.name, score: t.score, color: TEAMCOLORS[i % TEAMCOLORS.length] }));
+  m.cur = cur ? {
+    cat: cur.cat, pts: cur.pts, q: cur.q, a: cur.a, hasAV: cur.hasAV,
+    wrong: [...cur.wrong], right: [...cur.right],
+    phase: buzz.phase, winner: buzz.winner, winnerName: buzz.winnerName
+  } : null;
+  return m;
+}
 function broadcast(){
   if (!buzz.on) return;
-  const m = stateMsg();
-  buzz.conns.forEach((info, conn) => { if (conn.open) conn.send(m); });
+  const m = stateMsg(), am = adminMsg();
+  buzz.conns.forEach((info, conn) => { if (conn.open) conn.send(info.admin ? am : m); });
+}
+function onAdminCmd(d){
+  switch (d.t){
+    case 'open':
+      if (inGame && !cur && Number.isInteger(d.c) && Number.isInteger(d.r) && used[d.c] && used[d.c][d.r] === false) openQ(d.c, d.r);
+      break;
+    case 'reveal': if (cur && $('showBtn').style.display !== 'none') $('showBtn').click(); break;
+    case 'judge':
+      if (cur){
+        const el = $('judge').children[d.team];
+        const btn = el && !el.classList.contains('done') && el.querySelector(d.ok ? '.ok' : '.no');
+        if (btn) btn.click();
+      }
+      break;
+    case 'arm': if (cur) $('armBtn').click(); break;
+    case 'close': if (cur) $('skipBtn').click(); break;
+    case 'back': if (cur) $('backBtn').click(); break;
+    case 'media':
+      if (cur){ const m = $('qmedia').querySelector('audio,video'); if (m){ if (m.paused) m.play().catch(() => {}); else m.pause(); } }
+      break;
+    case 'next': { const b = $('boardTitle').querySelector('button'); if (b) b.click(); break; }
+  }
 }
 function setLobby(msg, err){
   $('lstatus').textContent = msg;
@@ -419,8 +514,17 @@ function renderLobby(){
   }
   if (!url){ qr.textContent = ''; buzz.qrFor = ''; }
   qr.style.display = url ? '' : 'none';
+  const aurl = url ? url + '&a=' + buzz.adminKey : '';
+  const qra = $('qra');
+  if (aurl && buzz.qrForA !== aurl && typeof QRCode !== 'undefined'){
+    qra.textContent = ''; new QRCode(qra, { text: aurl, width: 110, height: 110 }); buzz.qrForA = aurl;
+  }
+  if (!aurl){ qra.textContent = ''; buzz.qrForA = ''; }
+  qra.style.display = aurl ? '' : 'none';
+  const all = [...buzz.conns.values()];
+  $('ladmin').textContent = all.some(x => x.admin) ? '✓ Spielleitung verbunden' : '';
   const lp = $('lplayers'); lp.textContent = '';
-  const infos = [...buzz.conns.values()];
+  const infos = all.filter(x => !x.admin);
   curTeamNames().forEach((n, i) => {
     const who = infos.filter(x => x.team === i).map(x => x.name || 'Spieler');
     const row = document.createElement('div');
@@ -433,7 +537,7 @@ function renderLobby(){
 function startBuzz(){
   if (buzz.peer) return;
   if (typeof Peer === 'undefined'){ buzz.code = ''; renderLobby(); setLobby('Der Buzzer braucht Internet (die Verbindungs-Bibliothek konnte nicht geladen werden).', true); return; }
-  buzz.code = newCode();
+  buzz.code = newCode(); buzz.adminKey = newKey();
   setLobby('Verbinde …');
   const peer = new Peer('fjp-' + buzz.code);
   buzz.peer = peer;
@@ -454,12 +558,18 @@ function startBuzz(){
 }
 function stopBuzz(){
   if (buzz.peer){ try { buzz.peer.destroy(); } catch (e) {} }
-  buzz.peer = null; buzz.conns.clear(); buzz.phase = 'off'; buzz.code = ''; buzz.qrFor = '';
+  buzz.peer = null; buzz.conns.clear(); buzz.phase = 'off'; buzz.code = ''; buzz.adminKey = ''; buzz.qrFor = ''; buzz.qrForA = '';
   setLobby('');
 }
 function onPhoneMsg(conn, d){
   const info = buzz.conns.get(conn);
   if (!info || !d) return;
+  if (d.t === 'admin'){
+    if (buzz.adminKey && d.key === buzz.adminKey){ info.admin = true; info.team = -1; conn.send(adminMsg()); renderLobby(); }
+    else conn.send({ t: 'denied' });
+    return;
+  }
+  if (info.admin){ onAdminCmd(d); return; }
   if (d.t === 'join'){
     const n = curTeamNames().length;
     info.team = Number.isInteger(d.team) && d.team >= 0 && d.team < n ? d.team : -1;
@@ -540,7 +650,7 @@ $('addTeam').addEventListener('click', () => {
 });
 $('startBtn').addEventListener('click', () => {
   penalty = $('penalty').checked;
-  inGame = true;
+  inGame = true; ended = false;
   teams = names.map((n, i) => ({ name: n.trim() || 'Team ' + (i + 1), score: 0 }));
   boardIdx = 0; loadBoard(); show('game'); renderLobby(); broadcast();
 });
@@ -583,6 +693,7 @@ function renderTeams(popIdx){
     const s = document.createElement('div'); s.className = 's' + (t.score < 0 ? ' neg' : ''); s.textContent = fmt(t.score);
     d.append(n, s); box.appendChild(d);
   });
+  broadcast();
 }
 
 /* ---------- Frage ---------- */
@@ -620,8 +731,8 @@ function openQ(c, r){
   const cat = BOARDS[boardIdx].categories[c];
   const [q, a, m = {}] = cat[r + 1];
   const pts = ptsFor(c, r);
-  cur = { c, r, pts, wrong: new Set(), right: new Set() };
-  buzz.phase = buzz.on ? 'idle' : 'off'; buzz.winner = -1; buzz.winnerName = ''; buzz.used = false;
+  cur = { c, r, pts, wrong: new Set(), right: new Set(), cat: cat[0], q, a, hasAV: !!(m.ton || m.video) };
+  buzz.phase = buzz.on ? 'armed' : 'off'; buzz.winner = -1; buzz.winnerName = ''; buzz.used = true;
   updateBuzzUI();
   $('qmeta').textContent = cat[0] + ' für ' + pts + ' Punkte';
   $('qtext').textContent = q;
@@ -666,7 +777,7 @@ function judged(i, right){
   if (cur.wrong.size + cur.right.size >= teams.length){ closeQ(i); return; }
   if (buzz.on){
     buzz.winner = -1; buzz.winnerName = '';
-    buzz.phase = (!right && buzz.used) ? 'armed' : 'idle';
+    buzz.phase = 'armed';
   }
   renderJudge(); renderTeams(i); updateBuzzUI();
 }
@@ -697,6 +808,7 @@ function boardDone(){
   btn.textContent = last ? 'Endstand anzeigen' : 'Weiter zu ' + BOARDS[boardIdx + 1].title;
   btn.addEventListener('click', () => { last ? finish() : (boardIdx++, loadBoard()); });
   bar.appendChild(btn);
+  broadcast();
 }
 
 function finish(){
@@ -709,11 +821,12 @@ function finish(){
     const r = document.createElement('span'); r.textContent = fmt(t.score);
     li.append(l, r); list.appendChild(li);
   });
+  ended = true; broadcast();
   show('end');
 }
 
 $('quitBtn').addEventListener('click', () => { if (confirm('Spiel wirklich beenden und zum Endstand?')) finish(); });
-$('againBtn').addEventListener('click', () => { inGame = false; show('start'); renderLobby(); broadcast(); });
+$('againBtn').addEventListener('click', () => { inGame = false; ended = false; show('start'); renderLobby(); broadcast(); });
 
 /* ---------- Handy-Buzzer (Mitspielende) ---------- */
 function initPhone(code){
@@ -794,8 +907,105 @@ function initPhone(code){
   connect();
 }
 
-const roomParam = new URLSearchParams(location.search).get('r');
-if (roomParam) initPhone(roomParam.toUpperCase().replace(/[^A-Z]/g, ''));
+/* ---------- Spielleitung (Handy/Tablet) ---------- */
+function initAdmin(code, key){
+  show('admin');
+  let peer = null, conn = null, st = null, retry = null;
+  const status = t => { $('astatus').textContent = t; };
+  const send = m => { if (conn && conn.open) conn.send(m); };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const btn = (label, cls, fn, disabled) => { const b = el('button', cls, label); b.type = 'button'; b.disabled = !!disabled; b.addEventListener('click', fn); return b; };
+  const fmt = n => n.toLocaleString('de-DE');
+
+  function lost(){
+    status('Verbindung verloren, verbinde neu …');
+    clearTimeout(retry); retry = setTimeout(connect, 2000);
+  }
+  function connect(){
+    clearTimeout(retry);
+    try { if (peer) peer.destroy(); } catch (e) {}
+    if (typeof Peer === 'undefined'){ status('Keine Verbindung: Bitte Internet prüfen und Seite neu laden.'); return; }
+    status('Verbinde …');
+    peer = new Peer();
+    peer.on('open', () => {
+      conn = peer.connect('fjp-' + code, { reliable: true });
+      conn.on('open', () => { status('Verbinde mit Spiel …'); send({ t: 'admin', key }); });
+      conn.on('data', d => {
+        if (d && d.t === 'admin'){ st = d; status(''); render(); }
+        else if (d && d.t === 'denied') status('Admin-Schlüssel stimmt nicht. Scanne den Spielleitungs-QR-Code am PC erneut.');
+      });
+      conn.on('close', lost);
+      conn.on('error', lost);
+    });
+    peer.on('error', e => {
+      status(e.type === 'peer-unavailable' ? 'Raum nicht gefunden. Läuft das Spiel mit dem Handy-Buzzer?' : 'Verbindungsproblem, neuer Versuch …');
+      clearTimeout(retry); retry = setTimeout(connect, 3000);
+    });
+  }
+
+  function renderQ(Q){
+    const c = st.cur;
+    Q.textContent = '';
+    Q.append(el('div', 'ameta', c.cat + ' · ' + c.pts + ' Punkte'));
+    if (st.buzzOn){
+      const bi = el('div', 'buzzinfo');
+      if (c.phase === 'locked' && st.teams[c.winner]){ bi.className = 'buzzinfo hot'; bi.textContent = '🔔 ' + (c.winnerName ? c.winnerName + ' · ' : '') + st.teams[c.winner].name + ' hat gebuzzert'; }
+      else if (c.phase === 'armed'){ bi.className = 'buzzinfo open'; bi.textContent = 'Buzzer ist offen'; }
+      else bi.textContent = 'Buzzer ist gesperrt';
+      Q.append(bi);
+    }
+    Q.append(el('div', 'alabel', 'Frage'), el('div', 'aqq', c.q), el('div', 'alabel', 'Antwort'), el('div', 'aans', c.a));
+    st.teams.forEach((t, i) => {
+      const done = c.wrong.includes(i) || c.right.includes(i);
+      const row = el('div', 'ajudge' + (c.phase === 'locked' && c.winner === i ? ' buzz' : ''));
+      const n = el('span', 'jn', t.name); n.style.color = t.color;
+      row.append(n,
+        btn('✓ +' + c.pts, 'aok', () => send({ t: 'judge', team: i, ok: true }), done),
+        btn(st.penalty ? '✗ −' + Math.round(c.pts / 2) : '✗ falsch', 'ano', () => send({ t: 'judge', team: i, ok: false }), done));
+      Q.append(row);
+    });
+    const act = el('div', 'aactions');
+    act.append(btn('Antwort am Bildschirm zeigen', 'btn ghost', () => send({ t: 'reveal' })));
+    if (c.hasAV) act.append(btn('Ton/Video ▶ / ⏸', 'btn ghost', () => send({ t: 'media' })));
+    if (st.buzzOn) act.append(btn(c.phase === 'armed' ? 'Buzzer sperren' : 'Buzzer freigeben', 'btn ghost', () => send({ t: 'arm' })));
+    act.append(btn(c.right.length ? 'Frage abschließen' : 'Überspringen', 'btn', () => send({ t: 'close' })));
+    act.append(btn('Zurück zum Board', 'btn ghost', () => send({ t: 'back' })));
+    Q.append(act);
+  }
+
+  function render(){
+    if (!st) return;
+    const T = $('ateams'), B = $('aboard'), Q = $('aq'), M = $('amsg');
+    T.textContent = ''; B.textContent = ''; M.textContent = '';
+    (st.teams || []).forEach(t => {
+      const d = el('div', 'achip'); d.style.setProperty('--c', t.color);
+      d.append(el('div', 'an', t.name), el('div', 'as' + (t.score < 0 ? ' neg' : ''), fmt(t.score)));
+      T.appendChild(d);
+    });
+    if (!st.inGame){ Q.style.display = 'none'; M.textContent = 'Das Spiel ist noch nicht gestartet. Starte es am PC.'; return; }
+    if (st.ended){ Q.style.display = 'none'; M.textContent = 'Das Spiel ist beendet.'; return; }
+    if (st.cur){ Q.style.display = ''; renderQ(Q); return; }
+    Q.style.display = 'none';
+    M.textContent = st.boardTitle + ': Wähle die nächste Frage.';
+    if (st.boardDone) B.append(btn(st.last ? 'Endstand anzeigen' : 'Weiter zu ' + st.nextTitle, 'btn', () => send({ t: 'next' })));
+    const g = el('div', 'agrid');
+    st.cats.forEach(n => g.append(el('div', 'acat', n)));
+    for (let r = 0; r < st.pts[0].length; r++){
+      for (let c = 0; c < st.cats.length; c++){
+        const u = st.used[c][r];
+        g.append(btn(u ? '' : String(st.pts[c][r]), 'atile', () => send({ t: 'open', c, r }), u));
+      }
+    }
+    B.append(g);
+  }
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  connect();
+}
+
+const params = new URLSearchParams(location.search);
+const roomParam = params.get('r');
+if (roomParam && params.get('a')) initAdmin(roomParam.toUpperCase().replace(/[^A-Z]/g, ''), params.get('a'));
+else if (roomParam) initPhone(roomParam.toUpperCase().replace(/[^A-Z]/g, ''));
 else renderInputs();
 </script>
 </body>
