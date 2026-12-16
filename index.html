@@ -219,7 +219,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
   font-weight:800;color:var(--sun);
 }
 .q .text{font-size:clamp(1.5rem,4.2vw,2.8rem);font-weight:800;line-height:1.2;text-wrap:balance}
-.q .ans{font-size:clamp(1.3rem,3.2vw,2.2rem);color:var(--mint);font-weight:900;text-shadow:0 0 24px rgba(77,240,176,.55);min-height:1.3em}
+.choices{display:flex;flex-direction:column;gap:10px}
+.choices:empty{display:none}
+.choice{display:flex;align-items:baseline;gap:14px;padding:12px 18px;border-radius:16px;background:rgba(20,6,60,.55);border:1px solid var(--glass-line);font-size:clamp(1.05rem,2.4vw,1.6rem);font-weight:700;line-height:1.3}
+.choice b{flex:none;color:var(--sun);font-weight:900}
+.q .ans{font-size:clamp(0.8rem,3.2vw,2.2rem);color:var(--mint);font-weight:900;text-shadow:0 0 24px rgba(77,240,176,.55);min-height:0.8em}
 .judge{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .j{background:rgba(20,6,60,.55);border:1px solid var(--glass-line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .j .jn{font-weight:800;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -230,11 +234,40 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .j .no{background:var(--coral);color:#3a030c;box-shadow:0 4px 0 #c52a40}
 .j.done{opacity:.4}
 .j.done button{pointer-events:none}
-.foot{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.foot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .media{display:flex;flex-direction:column;align-items:center;gap:12px}
 .media:empty{display:none}
 .media img,.media video{max-width:100%;max-height:42vh;border-radius:18px;object-fit:contain;box-shadow:0 16px 40px rgba(10,0,40,.5)}
 .media audio{width:min(520px,100%)}
+.gallery{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.gimg{display:flex;justify-content:center;width:100%}
+.gallery img{max-height:52vh}
+.gnav{display:flex;align-items:center;gap:16px}
+.gnav button{width:58px;height:58px;border-radius:50%;font-size:1.8rem;font-weight:900;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px var(--glass-line);transition:background .12s,transform .1s}
+.gnav button:hover:not(:disabled){background:var(--pink);transform:scale(1.07)}
+.gnav button:disabled{opacity:.3;cursor:default}
+.gcount{font-weight:900;font-size:1.1rem;min-width:5.5em;text-align:center;color:var(--sun)}
+.adjpanel{position:fixed;top:64px;right:18px;z-index:4;width:min(360px,calc(100vw - 24px));background:rgba(35,12,90,.97);border:1px solid var(--glass-line);border-radius:18px;padding:14px;box-shadow:0 20px 50px rgba(10,0,40,.6)}
+.adjtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-weight:800}
+.adjtop input{width:6.5em;background:rgba(20,6,60,.7);border:2px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 10px;color:var(--ink);font:inherit;font-weight:800}
+.adjchips{display:flex;gap:6px}
+.adjchips button{background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;font-weight:800}
+.adjrow{display:flex;align-items:center;gap:8px;padding:6px 0}
+.adjrow .jn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+.adjrow .sc{min-width:4.8em;text-align:right;font-variant-numeric:tabular-nums;font-weight:900}
+.adjrow .sc.neg{color:var(--coral)}
+.adjrow button{width:48px;border-radius:10px;padding:9px 0;font-weight:900;font-size:1.15rem}
+.adjrow .minus{background:var(--coral);color:#3a030c}
+.adjrow .plus{background:var(--mint);color:#032a19}
+.aadj{background:var(--glass);border:1px solid var(--glass-line);border-radius:18px;padding:12px 14px}
+.aadj summary{cursor:pointer;font-weight:900;font-size:1.05rem}
+.aadj .adjtop{margin-top:10px}
+.avol{display:flex;align-items:center;gap:12px}
+.avol input{flex:1;min-width:0;height:34px;accent-color:var(--pink)}
+.avol .avl{font-size:1.4rem}
+.avol .avp{min-width:3.4em;text-align:right;font-weight:800;color:var(--sun)}
+.agal{display:flex;align-items:center;justify-content:center;gap:14px}
+.agal .btn{width:64px;padding:8px 0;font-size:1.6rem}
 .media .miss{color:var(--coral);font-weight:800}
 
 /* Ende */
@@ -262,7 +295,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
     ["Welches Tier ist das?","Faultier", {bild:"medien/tier.jpg"}]
     ["Welches Lied ist das?","Hallelujah", {ton:"medien/lied.mp3"}]
     ["Wer ist das?","Oma", {bild:"medien/kind.jpg", antwortBild:"medien/oma.jpg"}]
+  Antwortmöglichkeiten A–C (optional), im selben Objekt, jede erscheint in einer eigenen Zeile:
+    ["Frage","B: richtige Antwort", {auswahl:["erste","zweite","dritte"]}]
   Möglich sind: bild, ton, video (zur Frage) und antwortBild (erscheint erst bei „Antwort zeigen“).
+  Mehrere Bilder zum Durchblättern (z. B. Standbilder), es startet beim ersten Bild; Pfeile links/rechts
+  am PC, am Bildschirm oder bei der Spielleitung wechseln das Bild:
+    ["Welcher Film?","Titanic", {bilder:["medien/film1a.jpg","medien/film1b.jpg","medien/film1c.jpg"]}]
   Die Dateien am besten in einen Ordner „medien“ neben diese HTML-Datei legen.
   Eigene Punkte (optional), Vorrang: Frage vor Kategorie vor Standard (POINTS):
     Je Kategorie, als letzter Eintrag ganz am Ende der Kategorie:
@@ -275,7 +313,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 <script>
 // Für den Handy-Buzzer: Adresse, unter der diese Datei online liegt,
 // z. B. "https://deinname.github.io/jeopardy/". Leer lassen, wenn du das Spiel selbst über diese Adresse öffnest.
-const BUZZER_URL = "";
+const BUZZER_URL = "https://alpaci-png.github.io/Jeopardy/";
 
 const POINTS = [
   [100, 200, 300, 400, 500],   // Board 1
@@ -284,21 +322,99 @@ const POINTS = [
 
 const BOARDS = [
   { title: "Board 1", categories: [
-    ["Kategorie 1", ["Frage 1.1 hier eintragen","Antwort 1.1"], ["Frage 1.2 hier eintragen","Antwort 1.2"], ["Frage 1.3 hier eintragen","Antwort 1.3"], ["Frage 1.4 hier eintragen","Antwort 1.4"], ["Frage 1.5 hier eintragen","Antwort 1.5"]],
-    ["Kategorie 2", ["Frage 2.1 hier eintragen","Antwort 2.1"], ["Frage 2.2 hier eintragen","Antwort 2.2"], ["Frage 2.3 hier eintragen","Antwort 2.3"], ["Frage 2.4 hier eintragen","Antwort 2.4"], ["Frage 2.5 hier eintragen","Antwort 2.5"]],
-    ["Kategorie 3", ["Frage 3.1 hier eintragen","Antwort 3.1"], ["Frage 3.2 hier eintragen","Antwort 3.2"], ["Frage 3.3 hier eintragen","Antwort 3.3"], ["Frage 3.4 hier eintragen","Antwort 3.4"], ["Frage 3.5 hier eintragen","Antwort 3.5"]],
-    ["Kategorie 4", ["Frage 4.1 hier eintragen","Antwort 4.1"], ["Frage 4.2 hier eintragen","Antwort 4.2"], ["Frage 4.3 hier eintragen","Antwort 4.3"], ["Frage 4.4 hier eintragen","Antwort 4.4"], ["Frage 4.5 hier eintragen","Antwort 4.5"]],
-    ["Kategorie 5", ["Frage 5.1 hier eintragen","Antwort 5.1"], ["Frage 5.2 hier eintragen","Antwort 5.2"], ["Frage 5.3 hier eintragen","Antwort 5.3"], ["Frage 5.4 hier eintragen","Antwort 5.4"], ["Frage 5.5 hier eintragen","Antwort 5.5"]]
-  ]},
+  	["Flaggen", 
+	["Welche Flagge ist hier zu sehen?","Belgien", {bild:"medien/Belgien.png"}],
+	["Welche Flagge ist hier zu sehen?","Schottland", {bild:"medien/Schottland.png"}], 
+	["Welche Flagge ist hier zu sehen?","Elfenbeinküste", {bild:"medien/Elfenbeinküste.png"}], 
+	["Welche Flagge ist hier zu sehen?","Sri Lanka", {bild:"medien/SriLanka.png"}], 
+	["Welche Flagge ist hier zu sehen?","Kap Verde", {bild:"medien/KapVerde.png"}]],
+    ["Gemeinsamkeiten", 
+	["Was ist die Gemeinsamkeit?","Deutsche Bundeskanzler*innen", {bild:"medien/Bundeskanzler.png"}], 
+	["Was ist die Gemeinsamkeit?","ESC-Teilnehmer", {bild:"medien/ESC.png"}], 
+	["Was ist die Gemeinsamkeit?","Gleiches Alter (geb. 1966)", {bild:"medien/Promis.png"}], 
+	["Was ist die Gemeinsamkeit?","Batman-Darsteller", {bild:"medien/Batman.png"}], 
+	["Was ist die Gemeinsamkeit?","Lottis Lieblingsspiele :) ", {bild:"medien/spiele.png"}]],
+    ["Serien-Soundtracks",
+	["Woher stammt der Soundtrack?","Game of Thrones", {ton:"medien/GoT.mp3", antwortBild:"medien/GoT.png"}], 
+	["Woher stammt der Soundtrack?","Smallville", {ton:"medien/Smallville.mp3", antwortBild:"medien/Smallville.png"}], 
+	["Woher stammt der Soundtrack?","The Office", {ton:"medien/Office.mp3", antwortBild:"medien/Office.png"}], 
+	["Woher stammt der Soundtrack?","Mord mit Aussicht", {ton:"medien/Mord.mp3", antwortBild:"medien/Mord.png"}], 
+	["Woher stammt der Soundtrack?","Sherlock", {ton:"medien/Sherlock.mp3", antwortBild:"medien/Sherlock.png"}],
+	{punkte:[200, 200, 200, 200, 200]}
+],
+   	["Wer weiß denn sowas?", 
+	["The Blair Witch Project…?","B: Die Schauspieler erhielten lediglich Anweisungen zum Ablauf der Handlung. Die meisten Dialoge und Reaktionen entstanden improvisiert, was dem Film seinen besonders authentischen Stil verlieh.", 
+	{auswahl:[
+		"konnte Sandra Bullock für nur 3.500 US-Dollar als Darstellerin gewinnen.",
+		"kam ohne ein festes Drehbuch für die Darsteller aus.",
+		"war der erste Studentenfilm, der mit einem Oscar ausgezeichnet wurde."]}],
+	["Im bayrischen Dorf Bonnland…?",
+		"A: Bonnland wurde in den 1930er-Jahren geräumt und dient heute als Übungsdorf der Bundeswehr. Die Häuser stehen noch, dauerhaft wohnen darf dort niemand.", 
+	{auswahl:[
+		"gibt es keinen einzigen Einwohner.",
+		"leben mehr Hunde als Menschen.",
+		"darf man mit dem Auto nur rückwärts durch den Ortskern fahren."]}],
+	["Der Mariannengraben ist etwa so tief wie ...?",
+		"C:Der Mariannengraben ist mit rund 11 Kilometern die tiefste bekannte Stelle der Weltmeere. Etwa 36 Eiffeltürme übereinander würden ungefähr dieselbe Höhe erreichen.", 
+	{auswahl:[
+		"ein Halbmarathon lang ist.",
+		"alle Einwohner von Wermelskirchen, liegend aufeinandergelegt, hoch wären.",
+		"36 übereinandergestellte Eiffeltürme hoch sind."]}],
+	["Rote Katzen sind meist ...?",
+	"A:Das Gen für die rote Fellfarbe liegt bei Katzen auf dem X-Chromosom. Deshalb sind rote Katzen deutlich häufiger Kater als Katzen.", 
+	{auswahl:[
+		"eher männlich als weiblich.",
+		"zutraulicher zu Menschen.",
+		"anfälliger für Krankheiten."]}],
+	["Warum empfehlen Wissenschaftler, lieber Orangensaft zu trinken als frische Orangen zu essen?",
+	"B:Forscher fanden heraus, dass der Körper sogenannte Carotinoide aus pasteurisiertem Orangensaft fast doppelt so gut aufnehmen kann wie aus frischen Orangen. Durch das Entsaften werden diese Stoffe leichter verfügbar.", 
+	{auswahl:[
+		"Die Säure ist in der Frucht aggressiver als im Saft.",
+		"Die Nährstoffe aus dem Saft werden vom Körper besser verwertet.",
+		"Die Häutchen der Frucht enthalten nährstoffhemmende Oxidantien."]}]],
+  ["Heimat",
+	["Was ist hier?","Zuhausi", {bild:"medien/Zuhause.png"}], 
+	["Was ist hier falsch?"," ", {bild:"medien/Fake.png", antwortBild:"medien/wk.png"}], 
+	["Was ist hier?","Cu Thoc", {bild:"medien/cuthoc.png"}], 
+	["Wo sind wir hier?","Am Anfang des Eifgenbachwegs", {bild:"medien/eifgen.png"}],
+	["Welcher deutsche Fußballtrainer, ehemalige Fußballspieler und mehrfacher Reality-TV-Teilnehmer wohnt in Wermelskirchen?","Thorsten Legat", {antwortBild:"medien/thorsten.png"}]],
+]},
+
   { title: "Board 2", categories: [
-    ["Kategorie 6", ["Frage 6.1 hier eintragen","Antwort 6.1"], ["Frage 6.2 hier eintragen","Antwort 6.2"], ["Frage 6.3 hier eintragen","Antwort 6.3"], ["Frage 6.4 hier eintragen","Antwort 6.4"], ["Frage 6.5 hier eintragen","Antwort 6.5"]],
-    ["Kategorie 7", ["Frage 7.1 hier eintragen","Antwort 7.1"], ["Frage 7.2 hier eintragen","Antwort 7.2"], ["Frage 7.3 hier eintragen","Antwort 7.3"], ["Frage 7.4 hier eintragen","Antwort 7.4"], ["Frage 7.5 hier eintragen","Antwort 7.5"]],
-    ["Kategorie 8", ["Frage 8.1 hier eintragen","Antwort 8.1"], ["Frage 8.2 hier eintragen","Antwort 8.2"], ["Frage 8.3 hier eintragen","Antwort 8.3"], ["Frage 8.4 hier eintragen","Antwort 8.4"], ["Frage 8.5 hier eintragen","Antwort 8.5"]],
-    ["Kategorie 9", ["Frage 9.1 hier eintragen","Antwort 9.1"], ["Frage 9.2 hier eintragen","Antwort 9.2"], ["Frage 9.3 hier eintragen","Antwort 9.3"], ["Frage 9.4 hier eintragen","Antwort 9.4"], ["Frage 9.5 hier eintragen","Antwort 9.5"]],
-    ["Kategorie 10", ["Frage 10.1 hier eintragen","Antwort 10.1"], ["Frage 10.2 hier eintragen","Antwort 10.2"], ["Frage 10.3 hier eintragen","Antwort 10.3"], ["Frage 10.4 hier eintragen","Antwort 10.4"], ["Frage 10.5 hier eintragen","Antwort 10.5"]]
-  ]}
+    ["Kinderfotos", 
+	["Wer ist hier zu sehen?","Angela Merkel", {bild:"medien/angi.png", antwortBild:"medien/angela.png"}], 
+	["Wer ist hier zu sehen?","Jamal Musiala", {bild:"medien/musiala.png", antwortBild:"medien/musiala2.png"}], 
+	["Wer ist hier zu sehen?","Kinderschokoladen-Junge", {bild:"medien/kinder.png", antwortBild:"medien/kinder2.png"}], 
+	["Wer ist hier zu sehen?","Kai Pflaume", {bild:"medien/kai.png", antwortBild:"medien/kai2.png"}], 
+	["Wer ist hier zu sehen?","Schuhwammi", {bild:"medien/mami.png", antwortBild:"medien/mami2.png"}]],
+    ["Standbild",
+	["Was ist gesucht?", "Jurassic World", {bilder:["medien/filme/ju1.png", "medien/filme/ju2.png", "medien/filme/ju3.png","medien/filme/ju4.png"]}], 
+	["Was ist gesucht?", "The Shining", {bilder:["medien/filme/shi1.png", "medien/filme/shi2.png", "medien/filme/shi3.png","medien/filme/shi4.png"]}],
+	["Was ist gesucht?", "Die Chroniken von Narnia", {bilder:["medien/filme/nar1.png", "medien/filme/nar2.png", "medien/filme/nar3.png","medien/filme/nar4.png"]}], 
+	["Was ist gesucht?", "Chihiro's Reise ins Zauberland", {bilder:["medien/filme/chi1.png", "medien/filme/chi2.png", "medien/filme/chi3.png","medien/filme/chi4.png"]}], 
+	["Was ist gesucht?", "7 vs. Wild - Panama", {bilder:["medien/filme/71.png", "medien/filme/72.png", "medien/filme/73.png","medien/filme/74.png"]}],],
+    ["Abkürzungen",
+	["Wofür steht die Abkürzung GmbH?","Gesellschaft mit beschränkter Haftung"], 
+	["Wofür steht die Abkürzung TÜV?","Technischer Überwachungsverein"], 
+	["Wofür steht die Abkürzung FIAT?","Fabbrica Italiana di Automobili Torino"], 
+	["Wofür steht die Abkürzung SIM?","Subscriber Identity Module"], 
+	["Wofür steht die Abkürzung LASER?","Light Amplification by Stimulated Emission of Radiation"]],
+["Ausreißer", 
+	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Städte.png", antwortBild:"medien/Städte2.png"}], 
+	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Euro.png", antwortBild:"medien/Euro2.png"}],
+	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Beeren.png", antwortBild:"medien/Beeren2.png"}],
+	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Triologien.png", antwortBild:"medien/Triologien2.png"}],
+	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Filme.png", antwortBild:"medien/Filme2.png"}]],
+  ["Ausland", 
+	["Was ist die Hauptstadt der Schweiz?","Bern"], 
+	["Welche Sprache ist hier zu hören?","Koreanisch",{ton:"medien/koreanisch.mp3"}], 
+	["Welche Sprache ist das?","Hindi",{auswahl:["नमस्ते आप कैसे हैं"]}], 
+	["Von welchem Land ist Astana die Hauptstadt?","Kasachstan"],
+	["Welche Sprache ist hier zu hören?","Afrikaans",{ton:"medien/afrikaans.mp3"}]]
+  ]},
 ];
 </script>
+
 
 <!-- Startbildschirm -->
 <section id="start" class="screen on">
@@ -358,10 +474,14 @@ const BOARDS = [
 <section id="game" class="screen">
   <div class="top">
     <h2 id="boardTitle"></h2>
-    <div class="topright"><span class="pill" id="roomPill"></span><button class="btn ghost" id="quitBtn" type="button">Spiel beenden</button></div>
+    <div class="topright"><span class="pill" id="roomPill"></span><button class="btn ghost" id="adjBtn" type="button">Punkte ±</button><button class="btn ghost" id="quitBtn" type="button">Spiel beenden</button></div>
   </div>
   <div class="board" id="board"></div>
   <div class="teams" id="teams"></div>
+  <div class="adjpanel" id="adjPanel" style="display:none">
+    <div class="adjtop"><label>Betrag <input type="number" id="adjAmt" value="100" min="1" step="50" inputmode="numeric"></label><span class="adjchips"><button type="button" data-v="50">50</button><button type="button" data-v="100">100</button><button type="button" data-v="200">200</button><button type="button" data-v="500">500</button></span></div>
+    <div id="adjRows"></div>
+  </div>
 </section>
 
 <!-- Frage -->
@@ -370,16 +490,16 @@ const BOARDS = [
     <div class="meta" id="qmeta"></div>
     <div class="buzzinfo" id="buzzInfo"></div>
     <div class="text" id="qtext"></div>
+    <div class="choices" id="qchoices"></div>
     <div class="media" id="qmedia"></div>
     <div class="ans" id="qans"></div>
     <div class="media" id="qansmedia"></div>
     <div class="judge" id="judge"></div>
     <div class="foot">
-      <button class="btn ghost" id="backBtn" type="button">Zurück zum Board</button>
       <span style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn ghost" id="armBtn" type="button" style="display:none">Buzzer freigeben</button>
-        <button class="btn ghost" id="showBtn" type="button">Antwort zeigen</button>
-        <button class="btn ghost" id="skipBtn" type="button">Überspringen</button>
+        <button class="btn ghost" id="showBtn" type="button">Antwort anzeigen</button>
+        <button class="btn" id="skipBtn" type="button" style="display:none">Frage abschließen</button>
       </span>
     </div>
   </div>
@@ -420,6 +540,11 @@ const BOARDS = [
     <div id="amsg" class="pstatus"></div>
     <div id="aboard"></div>
     <div id="aq" class="aq" style="display:none"></div>
+    <details id="aadj" class="aadj" style="display:none">
+      <summary>Punkte korrigieren</summary>
+      <div class="adjtop"><label>Betrag <input type="number" id="aadjAmt" value="100" min="1" step="50" inputmode="numeric"></label><span class="adjchips"><button type="button" data-v="50">50</button><button type="button" data-v="100">100</button><button type="button" data-v="200">200</button><button type="button" data-v="500">500</button></span></div>
+      <div id="aadjRows"></div>
+    </details>
   </div>
 </section>
 
@@ -431,6 +556,7 @@ const COLS = 5, ROWS = 5;
 let teams = [], boardIdx = 0, used = [], cur = null, penalty = true, inGame = false, ended = false, multi = false;
 
 /* ---------- Handy-Buzzer (Host) ---------- */
+let mediaVol = 1;           // Lautstärke für Ton und Video (0 bis 1), per Spielleitung regelbar
 const COOLDOWN_MS = 5000;   // Sperre nach falscher Antwort im Mehrfach-Buzzer (in Millisekunden)
 const TEAMCOLORS = ['#ff4fa3', '#5ee7ff', '#ffd23f', '#4df0b0', '#ff9a4d', '#b9a8f0'];
 const buzz = { on: false, peer: null, code: '', adminKey: '', conns: new Map(), phase: 'off', winner: -1, winnerName: '', used: false, qrFor: '', qrForA: '' };
@@ -484,7 +610,7 @@ function adminMsg(){
   m.boardDone = used.length > 0 && used.every(col => col.every(Boolean));
   m.teams = teams.map((t, i) => ({ name: t.name, score: t.score, color: TEAMCOLORS[i % TEAMCOLORS.length] }));
   m.cur = cur ? {
-    cat: cur.cat, pts: cur.pts, q: cur.q, a: cur.a, hasAV: cur.hasAV,
+    cat: cur.cat, pts: cur.pts, q: cur.q, a: cur.a, opts: cur.opts, hasAV: cur.hasAV, imgN: cur.imgs.length, img: cur.img, revealed: cur.revealed, vol: mediaVol,
     wrong: [...cur.wrong], right: [...cur.right], n: cur.n, cool: coolMap(),
     phase: buzz.phase, winner: buzz.winner, winnerName: buzz.winnerName
   } : null;
@@ -500,6 +626,7 @@ function onAdminCmd(d){
     case 'open':
       if (inGame && !cur && Number.isInteger(d.c) && Number.isInteger(d.r) && used[d.c] && used[d.c][d.r] === false) openQ(d.c, d.r);
       break;
+    case 'score': if (Number.isInteger(d.team)) adjustScore(d.team, +d.delta); break;
     case 'reveal': if (cur && $('showBtn').style.display !== 'none') $('showBtn').click(); break;
     case 'judge':
       if (cur){
@@ -510,10 +637,15 @@ function onAdminCmd(d){
       break;
     case 'arm': if (cur) $('armBtn').click(); break;
     case 'close': if (cur) $('skipBtn').click(); break;
-    case 'back': if (cur) $('backBtn').click(); break;
+    case 'vol': {
+      const v = Math.max(0, Math.min(1, +d.v));
+      if (!isNaN(v)){ mediaVol = v; document.querySelectorAll('#modal audio, #modal video').forEach(x => { x.volume = v; }); }
+      break;
+    }
     case 'media':
       if (cur){ const m = $('qmedia').querySelector('audio,video'); if (m){ if (m.paused) m.play().catch(() => {}); else m.pause(); } }
       break;
+    case 'img': if (cur && Number.isInteger(d.dir)) navImg(d.dir < 0 ? -1 : 1); break;
     case 'next': { const b = $('boardTitle').querySelector('button'); if (b) b.click(); break; }
   }
 }
@@ -521,7 +653,14 @@ function setLobby(msg, err){
   $('lstatus').textContent = msg;
   $('lstatus').className = 'lstatus' + (err ? ' err' : '');
 }
+// Alle Buttons im Fragenfenster am Spielbildschirm ausblenden, sobald die Spielleitung verbunden ist
+function syncJudge(){
+  const host = buzz.on && [...buzz.conns.values()].some(x => x.admin);
+  $('judge').style.display = host ? 'none' : '';
+  document.querySelector('#modal .foot').style.display = host ? 'none' : '';
+}
 function renderLobby(){
+  syncJudge();
   const box = $('lobby'), pill = $('roomPill');
   if (!buzz.on){ box.style.display = 'none'; pill.textContent = ''; return; }
   box.style.display = '';
@@ -706,6 +845,38 @@ function loadBoard(){
 
 function fmt(n){ return n.toLocaleString('de-DE'); }
 
+function adjAmount(inputId){
+  const v = Math.abs(parseInt($(inputId).value, 10));
+  return v > 0 ? Math.min(v, 1000000) : 0;
+}
+function adjustScore(i, delta){
+  if (!inGame || ended || !teams[i] || !Number.isFinite(delta)) return;
+  teams[i].score += Math.max(-1000000, Math.min(1000000, Math.round(delta)));
+  renderTeams(i);
+}
+function renderAdjRows(){
+  const box = $('adjRows');
+  box.textContent = '';
+  teams.forEach((t, i) => {
+    const row = document.createElement('div'); row.className = 'adjrow';
+    const n = document.createElement('span'); n.className = 'jn'; n.textContent = t.name;
+    const sc = document.createElement('span'); sc.className = 'sc' + (t.score < 0 ? ' neg' : ''); sc.textContent = fmt(t.score);
+    const mi = document.createElement('button'); mi.type = 'button'; mi.className = 'minus'; mi.textContent = '−';
+    mi.setAttribute('aria-label', 'Punkte abziehen: ' + t.name);
+    mi.addEventListener('click', () => { const a = adjAmount('adjAmt'); if (a) adjustScore(i, -a); });
+    const pl = document.createElement('button'); pl.type = 'button'; pl.className = 'plus'; pl.textContent = '+';
+    pl.setAttribute('aria-label', 'Punkte geben: ' + t.name);
+    pl.addEventListener('click', () => { const a = adjAmount('adjAmt'); if (a) adjustScore(i, a); });
+    row.append(n, sc, mi, pl); box.appendChild(row);
+  });
+}
+$('adjBtn').addEventListener('click', () => {
+  const pnl = $('adjPanel');
+  pnl.style.display = pnl.style.display === 'none' ? '' : 'none';
+  if (pnl.style.display === '') renderAdjRows();
+});
+document.querySelectorAll('#adjPanel .adjchips button').forEach(b => b.addEventListener('click', () => { $('adjAmt').value = b.dataset.v; }));
+
 function renderTeams(popIdx){
   const max = Math.max(...teams.map(t => t.score));
   const box = $('teams');
@@ -717,6 +888,7 @@ function renderTeams(popIdx){
     const s = document.createElement('div'); s.className = 's' + (t.score < 0 ? ' neg' : ''); s.textContent = fmt(t.score);
     d.append(n, s); box.appendChild(d);
   });
+  if ($('adjPanel').style.display !== 'none') renderAdjRows();
   broadcast();
 }
 
@@ -729,17 +901,59 @@ function ptsFor(c, r){
 }
 const half = n => Math.round(n / 2);
 
+function fillChoices(box, list){
+  box.textContent = '';
+  (list || []).forEach((text, i) => {
+    const row = document.createElement('div'); row.className = 'choice';
+    const letter = document.createElement('b'); letter.textContent = 'ABC'[i];
+    const t = document.createElement('span'); t.textContent = text;
+    row.append(letter, t); box.appendChild(row);
+  });
+}
+
 function mkMedia(tag, src){
   const el = document.createElement(tag);
   el.src = src;
   if (tag === 'img') el.alt = 'Bild zur Frage';
-  else { el.controls = true; el.preload = 'auto'; }
+  else { el.controls = true; el.preload = 'auto'; el.volume = mediaVol; }
   el.addEventListener('error', () => {
     const msg = document.createElement('div');
     msg.className = 'miss'; msg.textContent = 'Datei nicht gefunden: ' + src;
     el.replaceWith(msg);
   });
   return el;
+}
+
+function mkGallery(){
+  const wrap = document.createElement('div'); wrap.className = 'gallery';
+  const box = document.createElement('div'); box.className = 'gimg';
+  const nav = document.createElement('div'); nav.className = 'gnav';
+  const prev = document.createElement('button'); prev.type = 'button'; prev.textContent = '‹'; prev.setAttribute('aria-label', 'Vorheriges Bild');
+  const next = document.createElement('button'); next.type = 'button'; next.textContent = '›'; next.setAttribute('aria-label', 'Nächstes Bild');
+  const cnt = document.createElement('span'); cnt.className = 'gcount';
+  prev.addEventListener('click', () => navImg(-1));
+  next.addEventListener('click', () => navImg(1));
+  nav.append(prev, cnt, next);
+  if (cur.imgs.length < 2) nav.style.display = 'none';
+  wrap.append(box, nav);
+  cur.gal = { box, cnt, prev, next };
+  cur.imgs.forEach(src => { const i = new Image(); i.src = src; });   // vorladen
+  showImg();
+  return wrap;
+}
+function showImg(){
+  const g = cur.gal;
+  g.box.textContent = '';
+  g.box.appendChild(mkMedia('img', cur.imgs[cur.img]));
+  g.cnt.textContent = (cur.img + 1) + ' / ' + cur.imgs.length;
+  g.prev.disabled = cur.img <= 0;
+  g.next.disabled = cur.img >= cur.imgs.length - 1;
+}
+function navImg(d){
+  if (!cur || !cur.gal || cur.imgs.length < 2) return;
+  const n = Math.max(0, Math.min(cur.imgs.length - 1, cur.img + d));
+  if (n === cur.img) return;
+  cur.img = n; showImg(); broadcast();
 }
 
 function hideModal(){
@@ -755,23 +969,30 @@ function openQ(c, r){
   const cat = BOARDS[boardIdx].categories[c];
   const [q, a, m = {}] = cat[r + 1];
   const pts = ptsFor(c, r);
-  cur = { c, r, pts, wrong: new Set(), right: new Set(), cat: cat[0], q, a, hasAV: !!(m.ton || m.video), cool: {}, n: 0 };
+  cur = { c, r, pts, wrong: new Set(), right: new Set(), cat: cat[0], q, a, opts: m.auswahl || [], hasAV: !!(m.ton || m.video), cool: {}, n: 0,
+    imgs: Array.isArray(m.bilder) ? m.bilder : [], img: 0, gal: null, revealed: false };
   buzz.phase = buzz.on ? 'armed' : 'off'; buzz.winner = -1; buzz.winnerName = ''; buzz.used = true;
   updateBuzzUI();
   $('qmeta').textContent = cat[0] + ' für ' + pts + ' Punkte';
   $('qtext').textContent = q;
+  fillChoices($('qchoices'), m.auswahl);
   $('qans').textContent = '';
   $('qansmedia').textContent = '';
   const qm = $('qmedia');
   qm.textContent = '';
   if (m.bild) qm.appendChild(mkMedia('img', m.bild));
+  if (cur.imgs.length) qm.appendChild(mkGallery());
   if (m.video) qm.appendChild(mkMedia('video', m.video));
   if (m.ton) qm.appendChild(mkMedia('audio', m.ton));
   $('showBtn').style.display = '';
+  $('skipBtn').style.display = 'none';
   $('showBtn').onclick = () => {
+    cur.revealed = true;
+    $('skipBtn').style.display = '';
     $('qans').textContent = a;
     if (m.antwortBild) $('qansmedia').appendChild(mkMedia('img', m.antwortBild));
     $('showBtn').style.display = 'none';
+    broadcast();
   };
   renderJudge();
   $('modal').classList.add('on');
@@ -798,7 +1019,6 @@ function renderJudge(){
     judged(i, false); });
     pair.append(ok, no); d.append(n, pair); box.appendChild(d);
   });
-  $('skipBtn').textContent = cur.n ? 'Frage abschließen' : 'Überspringen';
 }
 
 function judged(i, right){
@@ -822,9 +1042,12 @@ function closeQ(popIdx){
   if (used.every(col => col.every(Boolean))) boardDone();
 }
 
-$('skipBtn').addEventListener('click', () => closeQ());
-$('backBtn').addEventListener('click', () => { hideModal(); cur = null; });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur) $('backBtn').click(); });
+$('skipBtn').addEventListener('click', () => { if (cur && cur.revealed) closeQ(); });
+document.addEventListener('keydown', e => {
+  if (!cur) return;
+  if (e.key === 'ArrowLeft') navImg(-1);
+  else if (e.key === 'ArrowRight') navImg(1);
+});
 
 /* ---------- Boardwechsel & Ende ---------- */
 function boardDone(){
@@ -942,7 +1165,7 @@ function initPhone(code){
 /* ---------- Spielleitung (Handy/Tablet) ---------- */
 function initAdmin(code, key){
   show('admin');
-  let peer = null, conn = null, st = null, retry = null;
+  let peer = null, conn = null, st = null, retry = null, localVol = null;
   const status = t => { $('astatus').textContent = t; };
   const send = m => { if (conn && conn.open) conn.send(m); };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -986,7 +1209,16 @@ function initAdmin(code, key){
       else bi.textContent = 'Buzzer ist gesperrt';
       Q.append(bi);
     }
-    Q.append(el('div', 'alabel', 'Frage'), el('div', 'aqq', c.q), el('div', 'alabel', 'Antwort'), el('div', 'aans', c.a));
+    const choices = el('div', 'choices');
+    fillChoices(choices, c.opts);
+    Q.append(el('div', 'alabel', 'Frage'), el('div', 'aqq', c.q), choices, el('div', 'alabel', 'Antwort'), el('div', 'aans', c.a));
+    if (c.imgN > 1){
+      const gr = el('div', 'agal');
+      gr.append(btn('‹', 'btn ghost', () => send({ t: 'img', dir: -1 }), c.img <= 0),
+                el('span', 'gcount', 'Bild ' + (c.img + 1) + ' / ' + c.imgN),
+                btn('›', 'btn ghost', () => send({ t: 'img', dir: 1 }), c.img >= c.imgN - 1));
+      Q.append(gr);
+    }
     st.teams.forEach((t, i) => {
       const done = c.wrong.includes(i) || c.right.includes(i);
       const row = el('div', 'ajudge' + (c.phase === 'locked' && c.winner === i ? ' buzz' : ''));
@@ -996,12 +1228,26 @@ function initAdmin(code, key){
         btn(st.penalty ? '✗ −' + Math.round(c.pts / 2) : '✗ falsch', 'ano', () => send({ t: 'judge', team: i, ok: false }), done));
       Q.append(row);
     });
+    if (c.hasAV){
+      const vr = el('div', 'avol');
+      const rng = document.createElement('input');
+      rng.type = 'range'; rng.min = 0; rng.max = 100; rng.setAttribute('aria-label', 'Lautstärke');
+      rng.value = Math.round((localVol !== null ? localVol : c.vol) * 100);
+      const pct = el('span', 'avp', rng.value + ' %');
+      let last = 0;
+      rng.addEventListener('input', () => {
+        localVol = rng.value / 100; pct.textContent = rng.value + ' %';
+        const now = Date.now(); if (now - last > 80){ last = now; send({ t: 'vol', v: localVol }); }
+      });
+      rng.addEventListener('change', () => send({ t: 'vol', v: rng.value / 100 }));
+      vr.append(el('span', 'avl', '🔈'), rng, pct);
+      Q.append(vr);
+    }
     const act = el('div', 'aactions');
-    act.append(btn('Antwort am Bildschirm zeigen', 'btn ghost', () => send({ t: 'reveal' })));
+    if (!c.revealed) act.append(btn('Antwort am Bildschirm anzeigen', 'btn', () => send({ t: 'reveal' })));
+    else act.append(btn('Frage abschließen', 'btn', () => send({ t: 'close' })));
     if (c.hasAV) act.append(btn('Ton/Video ▶ / ⏸', 'btn ghost', () => send({ t: 'media' })));
     if (st.buzzOn) act.append(btn(c.phase === 'armed' ? 'Buzzer sperren' : 'Buzzer freigeben', 'btn ghost', () => send({ t: 'arm' })));
-    act.append(btn(c.n ? 'Frage abschließen' : 'Überspringen', 'btn', () => send({ t: 'close' })));
-    act.append(btn('Zurück zum Board', 'btn ghost', () => send({ t: 'back' })));
     Q.append(act);
   }
 
@@ -1009,6 +1255,19 @@ function initAdmin(code, key){
     if (!st) return;
     const T = $('ateams'), B = $('aboard'), Q = $('aq'), M = $('amsg');
     T.textContent = ''; B.textContent = ''; M.textContent = '';
+    const adj = $('aadj'), AR = $('aadjRows');
+    adj.style.display = st.inGame && !st.ended ? '' : 'none';
+    AR.textContent = '';
+    (st.teams || []).forEach((t, i) => {
+      const row = el('div', 'adjrow');
+      const n = el('span', 'jn', t.name); n.style.color = t.color;
+      const sc = el('span', 'sc' + (t.score < 0 ? ' neg' : ''), fmt(t.score));
+      const amt = () => { const v = Math.abs(parseInt($('aadjAmt').value, 10)); return v > 0 ? Math.min(v, 1000000) : 0; };
+      const mi = btn('−', 'minus', () => { const a = amt(); if (a) send({ t: 'score', team: i, delta: -a }); });
+      const pl = btn('+', 'plus', () => { const a = amt(); if (a) send({ t: 'score', team: i, delta: a }); });
+      mi.setAttribute('aria-label', 'Punkte abziehen: ' + t.name); pl.setAttribute('aria-label', 'Punkte geben: ' + t.name);
+      row.append(n, sc, mi, pl); AR.appendChild(row);
+    });
     (st.teams || []).forEach(t => {
       const d = el('div', 'achip'); d.style.setProperty('--c', t.color);
       d.append(el('div', 'an', t.name), el('div', 'as' + (t.score < 0 ? ' neg' : ''), fmt(t.score)));
@@ -1030,6 +1289,7 @@ function initAdmin(code, key){
     }
     B.append(g);
   }
+  document.querySelectorAll('#aadj .adjchips button').forEach(b => b.addEventListener('click', () => { $('aadjAmt').value = b.dataset.v; }));
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   connect();
 }
