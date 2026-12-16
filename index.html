@@ -65,6 +65,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 
 .switch{position:relative;display:flex;align-items:center;gap:14px;margin-top:18px;padding:14px 16px;cursor:pointer;background:rgba(20,6,60,.55);border:1px solid var(--glass-line);border-radius:16px}
 .switch input{position:absolute;opacity:0;pointer-events:none}
+.switch:has(input:disabled){opacity:.45;cursor:not-allowed}
 .track{flex:none;position:relative;width:54px;height:30px;border-radius:999px;background:rgba(255,255,255,.2);transition:background .2s}
 .track::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .2s}
 .switch input:checked + .track{background:var(--pink)}
@@ -319,6 +320,13 @@ const BOARDS = [
         <small>Mitspielende buzzern mit dem eigenen Handy. Braucht Internet und eine online abgelegte Kopie dieser Datei.</small>
       </span>
     </label>
+    <label class="switch">
+      <input type="checkbox" id="multiSwitch" disabled>
+      <span class="track"></span>
+      <span class="lbl">Mehrfach-Buzzer
+        <small>Nur mit Handy-Buzzer. Jedes Team darf beliebig oft buzzern. Nach einer falschen Antwort (mit Minuspunkten, falls aktiv) ist dieses Team 5 Sekunden gesperrt, damit die anderen antworten können.</small>
+      </span>
+    </label>
     <div id="lobby" class="lobby" style="display:none">
       <div class="lobbytop">
         <div id="qr" class="qr"></div>
@@ -420,9 +428,10 @@ const BOARDS = [
 <script>
 const $ = id => document.getElementById(id);
 const COLS = 5, ROWS = 5;
-let teams = [], boardIdx = 0, used = [], cur = null, penalty = true, inGame = false, ended = false;
+let teams = [], boardIdx = 0, used = [], cur = null, penalty = true, inGame = false, ended = false, multi = false;
 
 /* ---------- Handy-Buzzer (Host) ---------- */
+const COOLDOWN_MS = 5000;   // Sperre nach falscher Antwort im Mehrfach-Buzzer (in Millisekunden)
 const TEAMCOLORS = ['#ff4fa3', '#5ee7ff', '#ffd23f', '#4df0b0', '#ff9a4d', '#b9a8f0'];
 const buzz = { on: false, peer: null, code: '', adminKey: '', conns: new Map(), phase: 'off', winner: -1, winnerName: '', used: false, qrFor: '', qrForA: '' };
 
@@ -437,12 +446,24 @@ function newCode(){
   for (let i = 0; i < 4; i++) c += a[Math.floor(Math.random() * a.length)];
   return c;
 }
+function coolLeft(t){
+  return cur && cur.cool && cur.cool[t] ? Math.max(0, cur.cool[t] - Date.now()) : 0;
+}
+function coolMap(){
+  const m = {};
+  if (cur) Object.keys(cur.cool).forEach(k => { const l = coolLeft(+k); if (l > 0) m[k] = l; });
+  return m;
+}
+function coolNames(){
+  return Object.keys(coolMap()).map(k => teams[+k] ? teams[+k].name : '').filter(Boolean);
+}
 function stateMsg(){
   return {
     t: 'state',
     teams: curTeamNames().map((n, i) => ({ name: n, color: TEAMCOLORS[i % TEAMCOLORS.length] })),
     phase: buzz.phase, winner: buzz.winner, winnerName: buzz.winnerName,
-    blocked: cur ? [...cur.wrong, ...cur.right] : []
+    blocked: cur ? [...cur.wrong, ...cur.right] : [],
+    cool: coolMap()
   };
 }
 function newKey(){
@@ -464,7 +485,7 @@ function adminMsg(){
   m.teams = teams.map((t, i) => ({ name: t.name, score: t.score, color: TEAMCOLORS[i % TEAMCOLORS.length] }));
   m.cur = cur ? {
     cat: cur.cat, pts: cur.pts, q: cur.q, a: cur.a, hasAV: cur.hasAV,
-    wrong: [...cur.wrong], right: [...cur.right],
+    wrong: [...cur.wrong], right: [...cur.right], n: cur.n, cool: coolMap(),
     phase: buzz.phase, winner: buzz.winner, winnerName: buzz.winnerName
   } : null;
   return m;
@@ -576,7 +597,7 @@ function onPhoneMsg(conn, d){
     info.name = String(d.name || '').slice(0, 20);
     renderLobby(); conn.send(stateMsg());
   } else if (d.t === 'buzz' && cur && buzz.phase === 'armed' && info.team >= 0
-             && !cur.wrong.has(info.team) && !cur.right.has(info.team)){
+             && !cur.wrong.has(info.team) && !cur.right.has(info.team) && !coolLeft(info.team)){
     buzz.winner = info.team; buzz.winnerName = info.name; buzz.phase = 'locked';
     beep(); renderJudge(); updateBuzzUI();
   }
@@ -600,12 +621,14 @@ function updateBuzzUI(){
   else if (buzz.phase === 'locked' && teams[buzz.winner]){
     bi.className = 'buzzinfo hot';
     bi.textContent = '🔔 ' + (buzz.winnerName ? buzz.winnerName + ' · ' : '') + teams[buzz.winner].name + ' hat gebuzzert';
-  } else if (buzz.phase === 'armed'){ bi.className = 'buzzinfo open'; bi.textContent = 'Buzzer ist offen: Wer ist am schnellsten?'; }
+  } else if (buzz.phase === 'armed'){ bi.className = 'buzzinfo open'; bi.textContent = 'Buzzer ist offen: Wer ist am schnellsten?' + (coolNames().length ? ' (gesperrt: ' + coolNames().join(', ') + ')' : ''); }
   else { bi.className = 'buzzinfo'; bi.textContent = 'Buzzer ist noch gesperrt'; }
   broadcast();
 }
 $('buzzSwitch').addEventListener('change', e => {
   buzz.on = e.target.checked;
+  $('multiSwitch').disabled = !buzz.on;
+  if (!buzz.on) $('multiSwitch').checked = false;
   if (buzz.on) startBuzz(); else stopBuzz();
   renderLobby();
 });
@@ -651,6 +674,7 @@ $('addTeam').addEventListener('click', () => {
 $('startBtn').addEventListener('click', () => {
   penalty = $('penalty').checked;
   inGame = true; ended = false;
+  multi = buzz.on && $('multiSwitch').checked;
   teams = names.map((n, i) => ({ name: n.trim() || 'Team ' + (i + 1), score: 0 }));
   boardIdx = 0; loadBoard(); show('game'); renderLobby(); broadcast();
 });
@@ -731,7 +755,7 @@ function openQ(c, r){
   const cat = BOARDS[boardIdx].categories[c];
   const [q, a, m = {}] = cat[r + 1];
   const pts = ptsFor(c, r);
-  cur = { c, r, pts, wrong: new Set(), right: new Set(), cat: cat[0], q, a, hasAV: !!(m.ton || m.video) };
+  cur = { c, r, pts, wrong: new Set(), right: new Set(), cat: cat[0], q, a, hasAV: !!(m.ton || m.video), cool: {}, n: 0 };
   buzz.phase = buzz.on ? 'armed' : 'off'; buzz.winner = -1; buzz.winnerName = ''; buzz.used = true;
   updateBuzzUI();
   $('qmeta').textContent = cat[0] + ' für ' + pts + ' Punkte';
@@ -767,17 +791,22 @@ function renderJudge(){
     ok.addEventListener('click', () => { t.score += cur.pts; cur.right.add(i); judged(i, true); });
     const no = document.createElement('button');
     no.type = 'button'; no.className = 'no'; no.textContent = penalty ? '✗ −' + half(cur.pts) : '✗ falsch';
-    no.addEventListener('click', () => { if (penalty) t.score -= half(cur.pts); cur.wrong.add(i); judged(i, false); });
+    no.addEventListener('click', () => { if (penalty) t.score -= half(cur.pts); if (multi){
+      cur.cool[i] = Date.now() + COOLDOWN_MS;
+      const q = cur; setTimeout(() => { if (cur === q) updateBuzzUI(); }, COOLDOWN_MS + 60);
+    } else cur.wrong.add(i);
+    judged(i, false); });
     pair.append(ok, no); d.append(n, pair); box.appendChild(d);
   });
-  $('skipBtn').textContent = cur.right.size ? 'Frage abschließen' : 'Überspringen';
+  $('skipBtn').textContent = cur.n ? 'Frage abschließen' : 'Überspringen';
 }
 
 function judged(i, right){
-  if (cur.wrong.size + cur.right.size >= teams.length){ closeQ(i); return; }
+  cur.n++;
+  const allDone = cur.wrong.size + cur.right.size >= teams.length;
   if (buzz.on){
     buzz.winner = -1; buzz.winnerName = '';
-    buzz.phase = 'armed';
+    buzz.phase = allDone ? 'idle' : 'armed';
   }
   renderJudge(); renderTeams(i); updateBuzzUI();
 }
@@ -831,7 +860,7 @@ $('againBtn').addEventListener('click', () => { inGame = false; ended = false; s
 /* ---------- Handy-Buzzer (Mitspielende) ---------- */
 function initPhone(code){
   show('phone');
-  let peer = null, conn = null, state = null, team = -1, name = '', pending = false, retry = null;
+  let peer = null, conn = null, state = null, team = -1, name = '', pending = false, retry = null, coolUntil = {};
   const status = t => { $('pstatus').textContent = t; };
   const send = m => { if (conn && conn.open) conn.send(m); };
 
@@ -848,7 +877,7 @@ function initPhone(code){
     peer.on('open', () => {
       conn = peer.connect('fjp-' + code, { reliable: true });
       conn.on('open', () => { status(''); if (team >= 0) send({ t: 'join', team, name }); });
-      conn.on('data', d => { if (d && d.t === 'state'){ state = d; pending = false; render(); } });
+      conn.on('data', d => { if (d && d.t === 'state'){ state = d; pending = false; coolUntil = {}; Object.keys(d.cool || {}).forEach(k => { coolUntil[k] = Date.now() + d.cool[k]; }); render(); } });
       conn.on('close', lost);
       conn.on('error', lost);
     });
@@ -882,20 +911,22 @@ function initPhone(code){
     $('pme').textContent = (name ? name + ' · ' : '') + t.name;
     $('pme').style.color = t.color;
     const b = $('pbuzz'), blocked = state.blocked.includes(team);
+    const left = Math.max(0, (coolUntil[team] || 0) - Date.now());
     b.className = 'pbuzz'; b.disabled = true;
     if (state.phase === 'armed' && blocked) b.textContent = 'Dein Team war schon dran';
+    else if (state.phase === 'armed' && left > 0) b.textContent = 'Gesperrt: noch ' + Math.ceil(left / 1000) + ' s';
     else if (state.phase === 'armed' && pending) b.textContent = 'Gesendet …';
     else if (state.phase === 'armed'){ b.disabled = false; b.className = 'pbuzz armed'; b.textContent = 'BUZZ!'; }
     else if (state.phase === 'locked'){
       if (state.winner === team){ b.className = 'pbuzz win'; b.textContent = 'Dein Team ist dran!'; }
       else b.textContent = (state.teams[state.winner] ? state.teams[state.winner].name : 'Ein Team') + ' war schneller';
     }
-    else if (state.phase === 'idle') b.textContent = 'Gleich geht’s los …';
+    else if (state.phase === 'idle') b.textContent = 'Buzzer gerade gesperrt';
     else b.textContent = 'Warte auf die nächste Frage';
   }
 
   function press(){
-    if (!state || state.phase !== 'armed' || pending || state.blocked.includes(team)) return;
+    if (!state || state.phase !== 'armed' || pending || state.blocked.includes(team) || (coolUntil[team] || 0) > Date.now()) return;
     pending = true; send({ t: 'buzz' });
     if (navigator.vibrate) navigator.vibrate(60);
     render();
@@ -903,6 +934,7 @@ function initPhone(code){
   $('pbuzz').addEventListener('pointerdown', press);
   $('pbuzz').addEventListener('click', press);
   $('pswitch').addEventListener('click', () => { team = -1; render(); });
+  setInterval(() => { if (state && team >= 0 && coolUntil[team] && Date.now() - coolUntil[team] < 400) render(); }, 250);
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   connect();
 }
@@ -950,7 +982,7 @@ function initAdmin(code, key){
     if (st.buzzOn){
       const bi = el('div', 'buzzinfo');
       if (c.phase === 'locked' && st.teams[c.winner]){ bi.className = 'buzzinfo hot'; bi.textContent = '🔔 ' + (c.winnerName ? c.winnerName + ' · ' : '') + st.teams[c.winner].name + ' hat gebuzzert'; }
-      else if (c.phase === 'armed'){ bi.className = 'buzzinfo open'; bi.textContent = 'Buzzer ist offen'; }
+      else if (c.phase === 'armed'){ bi.className = 'buzzinfo open'; const cn = Object.keys(c.cool || {}).map(k => st.teams[+k] ? st.teams[+k].name : '').filter(Boolean); bi.textContent = 'Buzzer ist offen' + (cn.length ? ' (gesperrt: ' + cn.join(', ') + ')' : ''); }
       else bi.textContent = 'Buzzer ist gesperrt';
       Q.append(bi);
     }
@@ -968,7 +1000,7 @@ function initAdmin(code, key){
     act.append(btn('Antwort am Bildschirm zeigen', 'btn ghost', () => send({ t: 'reveal' })));
     if (c.hasAV) act.append(btn('Ton/Video ▶ / ⏸', 'btn ghost', () => send({ t: 'media' })));
     if (st.buzzOn) act.append(btn(c.phase === 'armed' ? 'Buzzer sperren' : 'Buzzer freigeben', 'btn ghost', () => send({ t: 'arm' })));
-    act.append(btn(c.right.length ? 'Frage abschließen' : 'Überspringen', 'btn', () => send({ t: 'close' })));
+    act.append(btn(c.n ? 'Frage abschließen' : 'Überspringen', 'btn', () => send({ t: 'close' })));
     act.append(btn('Zurück zum Board', 'btn ghost', () => send({ t: 'back' })));
     Q.append(act);
   }
