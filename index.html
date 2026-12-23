@@ -126,8 +126,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 @keyframes pulse{50%{filter:brightness(1.15)}}
 
 /* Spielleitung (Handy/Tablet) */
-#admin{overflow:auto}
-.awrap{width:min(900px,100%);margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+#admin{overflow:auto;align-items:flex-start}
+body.remote{height:auto;min-height:100vh;min-height:100dvh}
+body.remote #admin,body.remote #phone{overflow:visible;flex:1 0 auto}
+.awrap > *{flex-shrink:0}
+.awrap{width:min(900px,100%);margin:0 auto;padding:14px 14px calc(80px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
 .atitle{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .atitle h1{font-size:1.5rem;font-weight:900;color:#fff;text-shadow:0 0 20px rgba(255,79,163,.7)}
 .ateams{display:flex;gap:8px;flex-wrap:wrap}
@@ -285,6 +288,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 </style>
 </head>
 <body>
+<script>
+window.addEventListener('error', function (e) {
+  if (e.target && e.target !== window) return;          // nur Skriptfehler, keine fehlenden Dateien
+  var b = document.getElementById('errbar');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'errbar';
+    b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;background:#ff5a6e;color:#2a0008;padding:10px 14px;font:700 14px/1.35 sans-serif';
+    document.body.appendChild(b);
+  }
+  b.textContent = 'Fehler im Spiel: ' + (e.message || 'unbekannt') + ' – Bitte Seite mit Strg+F5 neu laden oder einen aktuellen Browser (Chrome, Edge, Firefox) benutzen.';
+});
+</script>
 
 <!-- ============================================================
   HIER DEINE FRAGEN EINTRAGEN
@@ -403,7 +418,7 @@ const BOARDS = [
 	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Städte.png", antwortBild:"medien/Städte2.png"}], 
 	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Euro.png", antwortBild:"medien/Euro2.png"}],
 	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Beeren.png", antwortBild:"medien/Beeren2.png"}],
-	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Triologien.png", antwortBild:"medien/Triologien2.png"}],
+	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Trilogien.png", antwortBild:"medien/Trilogien2.png"}],
 	["Wer tanzt aus der Reihe?"," ", {bild:"medien/Filme.png", antwortBild:"medien/Filme2.png"}]],
   ["Ausland", 
 	["Was ist die Hauptstadt der Schweiz?","Bern"], 
@@ -551,6 +566,20 @@ const BOARDS = [
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
+(function () {
+  function load(urls, test) {
+    if (test() || !urls.length) return;
+    var sc = document.createElement('script');
+    sc.src = urls[0];
+    sc.onload = function () { if (!test()) load(urls.slice(1), test); };
+    sc.onerror = function () { load(urls.slice(1), test); };
+    document.head.appendChild(sc);
+  }
+  load(['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'], function () { return typeof Peer !== 'undefined'; });
+  load(['https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js', 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js'], function () { return typeof QRCode !== 'undefined'; });
+})();
+</script>
+<script>
 const $ = id => document.getElementById(id);
 const COLS = 5, ROWS = 5;
 let teams = [], boardIdx = 0, used = [], cur = null, penalty = true, inGame = false, ended = false, multi = false;
@@ -597,6 +626,10 @@ function newKey(){
   for (let i = 0; i < 8; i++) c += a[Math.floor(Math.random() * a.length)];
   return c;
 }
+function mediaPlaying(){
+  const m = document.querySelector('#qmedia audio, #qmedia video');
+  return !!m && !m.paused && !m.ended;
+}
 function adminMsg(){
   const m = { t: 'admin', inGame, ended, penalty, buzzOn: buzz.on };
   if (!inGame) return m;
@@ -610,7 +643,7 @@ function adminMsg(){
   m.boardDone = used.length > 0 && used.every(col => col.every(Boolean));
   m.teams = teams.map((t, i) => ({ name: t.name, score: t.score, color: TEAMCOLORS[i % TEAMCOLORS.length] }));
   m.cur = cur ? {
-    cat: cur.cat, pts: cur.pts, q: cur.q, a: cur.a, opts: cur.opts, hasAV: cur.hasAV, imgN: cur.imgs.length, img: cur.img, revealed: cur.revealed, vol: mediaVol,
+    cat: cur.cat, pts: cur.pts, q: cur.q, a: cur.a, opts: cur.opts, hasAV: cur.hasAV, imgN: cur.imgs.length, img: cur.img, revealed: cur.revealed, vol: mediaVol, playing: mediaPlaying(), playBlocked: !!cur.playBlocked,
     wrong: [...cur.wrong], right: [...cur.right], n: cur.n, cool: coolMap(),
     phase: buzz.phase, winner: buzz.winner, winnerName: buzz.winnerName
   } : null;
@@ -643,7 +676,16 @@ function onAdminCmd(d){
       break;
     }
     case 'media':
-      if (cur){ const m = $('qmedia').querySelector('audio,video'); if (m){ if (m.paused) m.play().catch(() => {}); else m.pause(); } }
+      if (cur){
+        const m = $('qmedia').querySelector('audio,video');
+        if (m){
+          if (m.paused){
+            cur.playBlocked = false;
+            const pr = m.play();
+            if (pr && pr.catch) pr.catch(() => { if (cur){ cur.playBlocked = true; broadcast(); } });
+          } else m.pause();
+        }
+      }
       break;
     case 'img': if (cur && Number.isInteger(d.dir)) navImg(d.dir < 0 ? -1 : 1); break;
     case 'next': { const b = $('boardTitle').querySelector('button'); if (b) b.click(); break; }
@@ -667,22 +709,22 @@ function renderLobby(){
   $('lcode').textContent = buzz.code || '…';
   const base = buzzBase();
   const url = base && buzz.code ? base + '?r=' + buzz.code : '';
-  $('lurl').textContent = url || 'Trage oben im Code bei BUZZER_URL die Online-Adresse dieser Datei ein, oder öffne das Spiel über diese Adresse.';
+  $('lurl').textContent = url ? (typeof QRCode === 'undefined' ? url + '   (QR-Code konnte nicht geladen werden: Diese Adresse am Handy von Hand eingeben.)' : url) : 'Trage oben im Code bei BUZZER_URL die Online-Adresse dieser Datei ein, oder öffne das Spiel über diese Adresse.';
   const qr = $('qr');
   if (url && buzz.qrFor !== url && typeof QRCode !== 'undefined'){
     qr.textContent = ''; new QRCode(qr, { text: url, width: 150, height: 150 }); buzz.qrFor = url;
   }
   if (!url){ qr.textContent = ''; buzz.qrFor = ''; }
-  qr.style.display = url ? '' : 'none';
+  qr.style.display = url && typeof QRCode !== 'undefined' ? '' : 'none';
   const aurl = url ? url + '&a=' + buzz.adminKey : '';
   const qra = $('qra');
   if (aurl && buzz.qrForA !== aurl && typeof QRCode !== 'undefined'){
     qra.textContent = ''; new QRCode(qra, { text: aurl, width: 110, height: 110 }); buzz.qrForA = aurl;
   }
   if (!aurl){ qra.textContent = ''; buzz.qrForA = ''; }
-  qra.style.display = aurl ? '' : 'none';
+  qra.style.display = aurl && typeof QRCode !== 'undefined' ? '' : 'none';
   const all = [...buzz.conns.values()];
-  $('ladmin').textContent = all.some(x => x.admin) ? '✓ Spielleitung verbunden' : '';
+  $('ladmin').textContent = all.some(x => x.admin) ? '✓ Spielleitung verbunden' : (aurl && typeof QRCode === 'undefined' ? 'Adresse für die Spielleitung: ' + aurl : '');
   const lp = $('lplayers'); lp.textContent = '';
   const infos = all.filter(x => !x.admin);
   curTeamNames().forEach((n, i) => {
@@ -696,7 +738,7 @@ function renderLobby(){
 }
 function startBuzz(){
   if (buzz.peer) return;
-  if (typeof Peer === 'undefined'){ buzz.code = ''; renderLobby(); setLobby('Der Buzzer braucht Internet (die Verbindungs-Bibliothek konnte nicht geladen werden).', true); return; }
+  if (typeof Peer === 'undefined'){ buzz.code = ''; renderLobby(); setLobby('Der Buzzer braucht Internet auf diesem PC: Die Verbindungs-Bibliothek konnte nicht geladen werden. Prüfe WLAN, Firewall oder Werbeblocker. Das Spiel ohne Buzzer funktioniert trotzdem.', true); return; }
   buzz.code = newCode(); buzz.adminKey = newKey();
   setLobby('Verbinde …');
   const peer = new Peer('fjp-' + buzz.code);
@@ -897,7 +939,11 @@ function ptsFor(c, r){
   const cat = BOARDS[boardIdx].categories[c];
   const qm = cat[r + 1][2] || {};
   const co = cat.find((x, i) => i > 0 && !Array.isArray(x)) || {};
-  return qm.punkte ?? (co.punkte && co.punkte[r]) ?? POINTS[boardIdx][r];
+  const v1 = qm.punkte;
+  if (v1 !== undefined && v1 !== null) return v1;
+  const v2 = co.punkte && co.punkte[r];
+  if (v2 !== undefined && v2 !== null) return v2;
+  return POINTS[boardIdx][r];
 }
 const half = n => Math.round(n / 2);
 
@@ -915,7 +961,7 @@ function mkMedia(tag, src){
   const el = document.createElement(tag);
   el.src = src;
   if (tag === 'img') el.alt = 'Bild zur Frage';
-  else { el.controls = true; el.preload = 'auto'; el.volume = mediaVol; }
+  else { el.controls = true; el.preload = 'auto'; el.volume = mediaVol; ['play', 'pause', 'ended'].forEach(ev => el.addEventListener(ev, () => broadcast())); }
   el.addEventListener('error', () => {
     const msg = document.createElement('div');
     msg.className = 'miss'; msg.textContent = 'Datei nicht gefunden: ' + src;
@@ -1083,6 +1129,7 @@ $('againBtn').addEventListener('click', () => { inGame = false; ended = false; s
 /* ---------- Handy-Buzzer (Mitspielende) ---------- */
 function initPhone(code){
   show('phone');
+  document.body.classList.add('remote');
   let peer = null, conn = null, state = null, team = -1, name = '', pending = false, retry = null, coolUntil = {};
   const status = t => { $('pstatus').textContent = t; };
   const send = m => { if (conn && conn.open) conn.send(m); };
@@ -1165,7 +1212,9 @@ function initPhone(code){
 /* ---------- Spielleitung (Handy/Tablet) ---------- */
 function initAdmin(code, key){
   show('admin');
+  document.body.classList.add('remote');
   let peer = null, conn = null, st = null, retry = null, localVol = null;
+  let pressing = false, pressStart = 0, pendingRender = false, lastJson = '';
   const status = t => { $('astatus').textContent = t; };
   const send = m => { if (conn && conn.open) conn.send(m); };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -1184,9 +1233,15 @@ function initAdmin(code, key){
     peer = new Peer();
     peer.on('open', () => {
       conn = peer.connect('fjp-' + code, { reliable: true });
-      conn.on('open', () => { status('Verbinde mit Spiel …'); send({ t: 'admin', key }); });
+      conn.on('open', () => { lastJson = ''; status('Verbinde mit Spiel …'); send({ t: 'admin', key }); });
       conn.on('data', d => {
-        if (d && d.t === 'admin'){ st = d; status(''); render(); }
+        if (d && d.t === 'admin'){
+          const j = JSON.stringify(d);
+          if (j === lastJson) return;                 // nichts Neues: nicht neu zeichnen
+          lastJson = j; st = d; status('');
+          if (pressing && Date.now() - pressStart < 1500){ pendingRender = true; return; }   // Finger liegt gerade auf: erst danach zeichnen
+          render();
+        }
         else if (d && d.t === 'denied') status('Admin-Schlüssel stimmt nicht. Scanne den Spielleitungs-QR-Code am PC erneut.');
       });
       conn.on('close', lost);
@@ -1246,9 +1301,10 @@ function initAdmin(code, key){
     const act = el('div', 'aactions');
     if (!c.revealed) act.append(btn('Antwort am Bildschirm anzeigen', 'btn', () => send({ t: 'reveal' })));
     else act.append(btn('Frage abschließen', 'btn', () => send({ t: 'close' })));
-    if (c.hasAV) act.append(btn('Ton/Video ▶ / ⏸', 'btn ghost', () => send({ t: 'media' })));
+    if (c.hasAV) act.append(btn(c.playing ? '⏸ Pause' : '▶ Abspielen', 'btn ghost', () => send({ t: 'media' })));
     if (st.buzzOn) act.append(btn(c.phase === 'armed' ? 'Buzzer sperren' : 'Buzzer freigeben', 'btn ghost', () => send({ t: 'arm' })));
     Q.append(act);
+    if (c.playBlocked) Q.append(el('div', 'pstatus', 'Der Browser am PC hat das Abspielen blockiert. Klicke einmal irgendwo auf die Seite am PC und versuche es dann erneut.'));
   }
 
   function render(){
@@ -1289,6 +1345,13 @@ function initAdmin(code, key){
     }
     B.append(g);
   }
+  document.addEventListener('pointerdown', () => { pressing = true; pressStart = Date.now(); }, true);
+  const release = () => {
+    pressing = false;
+    if (pendingRender) setTimeout(() => { if (!pressing && pendingRender){ pendingRender = false; render(); } }, 80);
+  };
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
   document.querySelectorAll('#aadj .adjchips button').forEach(b => b.addEventListener('click', () => { $('aadjAmt').value = b.dataset.v; }));
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   connect();
